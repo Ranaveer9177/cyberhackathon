@@ -89,7 +89,7 @@ VibeGuard operates as a decoupled, multi-language security architecture combinin
     - Dynamic credential weighting: exact quoted assignments (`password = "..."`, `api_key = "..."`, `secret = "..."`) receive high confidence regardless of file name.
     - Mathematical confidence scoring (0–100) combining entropy, key names, assignment operators, and penalty weights.
   - Masks detected credentials (`sk-demo-****`, `password=********`) to protect secrets in logs.
-- **Fallback Go Scanner Engine (`internal/scanner/runner.go` & `internal/scanner/secrets.go`)**:
+- **Fallback Go Scanner Engine (`internal/scanner/runner.go`, `internal/scanner/rules.go`, `internal/scanner/internal_scanner.go`, `internal/scanner/secrets.go`)**:
   - Automatically invoked if the compiled Rust binary is not present in the environment.
   - Implements 100% equivalent canonical rule definitions (`VG-SAST-*`, `VG-DCK-*`, `VG-AUTH-*`, `VG-WEBHOOK-*`, `VG-SEC-*`), data-flow taint tracking, Docker Compose scanning, cross-file correlation, and confidence scoring.
   - Emits real-time progress callbacks (`ScanProgressFunc`) reporting file index, total count, and current file path.
@@ -151,11 +151,11 @@ VibeGuard operates as a decoupled, multi-language security architecture combinin
 - **Clean Production Layout**:
   ```text
   cyberhackathon/
-  ├── cmd/vibeguard/             # Go orchestrator CLI entry point
+  ├── cmd/vibeguard/             # Modular Go CLI (main.go, cmd_scan.go, cmd_git.go, cmd_db.go, cmd_bench.go)
   ├── docs/                      # Canonical technical documentation
   ├── internal/                  # Modular Go libraries (baseline, osv, gate, git, report, risk, scanner)
   ├── reports/                   # Security report destinations & specs
-  ├── scanner/                   # Standalone Rust scanner engine
+  ├── scanner/                   # Rust scanner engine (src/ + ast/lexer.rs + 7 AST parsers + semantic/ + taint/)
   ├── scripts/windows/           # Windows batch utilities (build, setup, run_test, hooks)
   ├── tests/                     # Clean integration test harnesses
   ├── ultimate_test.bat          # Complete repository test runner

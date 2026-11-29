@@ -68,6 +68,7 @@ All detected credentials have their sensitive values masked in all outputs (term
 | `VG-SAST-006` | Potential Insecure HTTP Connection | `CWE-319` | Unencrypted plaintext HTTP URL in production code (loopback and schemas excluded) | `MEDIUM` | Advisory |
 | `VG-SAST-007` | Hardcoded Credentials | `CWE-798` | Embedded passwords in source code declarations | `HIGH` | **BLOCKS** |
 | `VG-SAST-008` | Shell Execution with Untrusted Input | `CWE-78` | Subprocess invocation with `shell=True` or `shell=1` enabling arbitrary shell escalation | `HIGH` | **BLOCKS** |
+| `VG-SAST-009` | Insecure Deserialization | `CWE-502` | Unsafe object deserialization (`pickle.loads`, `yaml.unsafe_load`, `marshal.loads` without `SafeLoader`) | `CRITICAL` / `HIGH` | **BLOCKS** |
 
 ### 2.1 Scope-Aware Function-Level Taint Tracking (`Source → Var → Arg → Param → Local → Sink`)
 

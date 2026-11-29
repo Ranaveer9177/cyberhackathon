@@ -177,4 +177,93 @@ class UserController extends Controller {
     assert_eq!(node.functions.len(), 1);
     assert_eq!(node.functions[0].name, "show");
     assert_eq!(node.functions[0].params, vec!["$id", "$format"]);
+    assert!(matches!(
+        &node.statements[0],
+        StmtNode::Assignment(a) if matches!(&a.value, ExprNode::Call { .. })
+    ));
+}
+
+#[test]
+fn test_ast_python_triple_quote_docstring_ignored() {
+    let code = r#"
+def real_handler(req):
+    """
+    def fake_in_docstring(x):
+        return eval(x)
+    """
+    cmd = "echo \"hello def fake():\""
+    return cmd
+"#;
+    let node = parse_file("handler.py", code).expect("Failed to parse Python code");
+    assert_eq!(node.functions.len(), 1);
+    assert_eq!(node.functions[0].name, "real_handler");
+    assert_eq!(node.functions[0].params, vec!["req"]);
+    assert_eq!(node.functions[0].body.len(), 2);
+}
+
+#[test]
+fn test_ast_js_comments_template_and_multiline_sig() {
+    let code = r#"
+/*
+function fakeCommentedOut(x) {
+    return x;
+}
+*/
+function greet(
+    user,
+    role
+) {
+    const msg = `hello ${user.name}`;
+    return msg;
+}
+"#;
+    let node = parse_file("app.js", code).expect("Failed to parse JS code");
+    assert_eq!(node.functions.len(), 1);
+    assert_eq!(node.functions[0].name, "greet");
+    assert_eq!(node.functions[0].params, vec!["user", "role"]);
+    assert!(node.functions[0].body.iter().any(|stmt| {
+        matches!(
+            stmt,
+            StmtNode::Assignment(a)
+                if matches!(&a.value, ExprNode::FormattedString { parts, .. } if !parts.is_empty())
+        )
+    }));
+}
+
+#[test]
+fn test_ast_go_multiline_signature_and_braces_in_strings() {
+    let code = r#"package main
+
+/*
+func FakeCommented(x string) {}
+*/
+func HandleUser(
+    ctx context.Context,
+    input string,
+) string {
+    marker := "{not a block end}"
+    return sanitize(input)
+}
+"#;
+    let node = parse_file("handler.go", code).expect("Failed to parse Go code");
+    assert_eq!(node.functions.len(), 1);
+    assert_eq!(node.functions[0].name, "HandleUser");
+    assert_eq!(node.functions[0].params, vec!["ctx", "input"]);
+    assert!(node.functions[0].body.len() >= 2);
+}
+
+#[test]
+fn test_ast_ruby_parses_real_rhs_expression() {
+    let code = r#"
+def compute(a, b)
+  res = sanitize(a) + b
+  return res
+end
+"#;
+    let node = parse_file("calc.rb", code).expect("Failed to parse Ruby code");
+    assert_eq!(node.functions.len(), 1);
+    assert!(matches!(
+        &node.statements[0],
+        StmtNode::Assignment(a) if matches!(&a.value, ExprNode::BinaryOp { op, .. } if op == "+")
+    ));
 }

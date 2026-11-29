@@ -17,6 +17,7 @@ mod git;
 pub mod pipeline;
 mod rules;
 mod sast;
+mod sast_taint;
 mod scanner;
 mod secrets;
 #[path = "../semantic/mod.rs"]

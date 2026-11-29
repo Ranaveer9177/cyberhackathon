@@ -8,6 +8,9 @@ import (
 	"strings"
 )
 
+// AppVersion is the single source of truth for VibeGuard's release version across CLI, reports, and engines.
+const AppVersion = "7.2.1"
+
 // Config represents VibeGuard's project-level configuration stored in .vibeguard/config.json
 type Config struct {
 	BlockOn        []string `json:"block_on"`        // ["critical", "high"]

@@ -229,6 +229,8 @@ pub fn scan_directory_ext(
                 let lower_name = file_name.to_lowercase();
                 if lower_name.ends_with("_test.go")
                     || lower_name.ends_with("_test.rs")
+                    || lower_name.ends_with("_tests.rs")
+                    || lower_name == "tests.rs"
                     || lower_name.ends_with("_test.py")
                     || lower_name.starts_with("test_")
                     || lower_name.ends_with(".test.js")

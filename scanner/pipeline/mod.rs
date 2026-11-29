@@ -528,7 +528,7 @@ pub fn run_pipeline_postprocessor(
     scope.cross_file = scope.cross_file.min(findings.len());
 
     let meta = PipelineMeta {
-        engine_version: "7.0.0".to_string(),
+        engine_version: env!("CARGO_PKG_VERSION").to_string(),
         stages_executed: pipeline_stages(),
         raw_finding_count: raw_count,
         deduplicated_count: findings.len(),

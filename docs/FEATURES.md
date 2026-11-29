@@ -54,7 +54,7 @@
 - **Source $\rightarrow$ Flow $\rightarrow$ Sink Taint Tracking**:
   - Maps untrusted inputs from Flask `request.args`, `request.json`, Express `req.query`, and Go `r.URL.Query`.
   - Follows tainted variables through intermediate variable assignments into dangerous database and OS sinks.
-- **Rules (`VG-SAST-001` to `VG-SAST-008`)**:
+- **Rules (`VG-SAST-001` to `VG-SAST-009`)**:
   - `VG-SAST-001`: Potential SQL Injection (Python f-strings `f"SELECT ... {param}"`, dynamic formatting, concatenation).
   - `VG-SAST-002`: Potential OS Command Injection (`subprocess`, `os.system`, `exec.Command`).
   - `VG-SAST-003`: Dangerous Dynamic Code Evaluation (`eval()`, `Function()`, `exec()`).
@@ -63,6 +63,7 @@
   - `VG-SAST-006`: Potential Insecure HTTP Connection (loopback and schema definitions excluded).
   - `VG-SAST-007`: Hardcoded Credentials in source code.
   - `VG-SAST-008`: Shell Execution with Untrusted Input (`subprocess.*(..., shell=True)`).
+  - `VG-SAST-009`: Insecure Deserialization (`pickle.loads()`, `yaml.unsafe_load()`, `marshal.loads()` without `SafeLoader`).
 - Supports: `.go`, `.js`, `.ts`, `.py`, `.java`, `.rs`, `.rb`, `.php`, `.c`, `.cpp`, `.cs`.
 
 ### 2.3 Authentication & API Security
@@ -95,10 +96,11 @@
 
 ### 2.7 Dependency Vulnerability Intelligence (SCA)
 - Native parsing of package manifests:
-  - Go: `go.mod`
+  - Go: `go.mod` (both `require (...)` blocks and single-line `require` statements)
   - Node.js: `package.json` & `package-lock.json`
   - Python: `requirements.txt`
   - Rust: `Cargo.toml` & `Cargo.lock`
+- Built-in offline vulnerability database (`security.db`, seeded with 50 advisories across 49 packages in npm, PyPI, Go, and crates.io), manageable via `vibeguard db <status|seed|import|export|query>`.
 - Live integration with Google OSV database (`https://api.osv.dev/v1/querybatch`).
 - Version sanitization and semantic range resolution.
 - Extraction of advisory summaries, CVE aliases, affected versions, and fixed upgrade versions.

@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"os"
 	"strings"
+
+	"github.com/vibeguard/vibeguard/internal/config"
 )
 
 // Standard SARIF 2.1.0 data structures
@@ -174,7 +176,7 @@ func GenerateSarif(r *Report) *SarifLog {
 				Tool: SarifTool{
 					Driver: SarifDriver{
 						Name:           "VibeGuard",
-						Version:        "6.0.0",
+						Version:        config.AppVersion,
 						InformationURI: "https://github.com/Ranaveer9177/cyberhackathon",
 						Rules:          rules,
 					},

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/vibeguard/vibeguard/internal/config"
 	"github.com/vibeguard/vibeguard/internal/scanner"
 )
 
@@ -45,6 +46,9 @@ func TestGenerateSarif(t *testing.T) {
 	run := sarif.Runs[0]
 	if run.Tool.Driver.Name != "VibeGuard" {
 		t.Errorf("expected tool name VibeGuard, got %s", run.Tool.Driver.Name)
+	}
+	if run.Tool.Driver.Version != config.AppVersion {
+		t.Errorf("expected SARIF driver version %s, got %s", config.AppVersion, run.Tool.Driver.Version)
 	}
 
 	if len(run.Results) != 2 {

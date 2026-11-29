@@ -8,7 +8,7 @@ import (
 
 func ParseGoMod(content string, sourceFile string) []Dependency {
 	var deps []Dependency
-	re := regexp.MustCompile(`(?m)^\s*([a-zA-Z0-9.\-_/]+)\s+(v[a-zA-Z0-9.\-_+]+)(?:\s+//.*)?$`)
+	re := regexp.MustCompile(`(?m)^\s*(?:require\s+)?([a-zA-Z0-9.\-_/]+)\s+(v[a-zA-Z0-9.\-_+]+)(?:\s+//.*)?$`)
 	matches := re.FindAllStringSubmatch(content, -1)
 	for _, match := range matches {
 		if len(match) == 3 && match[1] != "module" && match[1] != "go" {

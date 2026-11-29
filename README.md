@@ -1,396 +1,267 @@
 # VibeGuard v7.2.1
 
-> **Autonomous Pre-Push Security Firewall & Deep Static Analyzer**  
-> *Intercept secrets, vulnerabilities, and unsafe code before they leave your workstation — automatically.*
+> **Autonomous Git Pre-Push Security Firewall & Dual-Engine Static Analyzer**  
+> *Catch leaked secrets, injection vulnerabilities, risky containers, and vulnerable dependencies locally — before code ever leaves your machine.*
 
 [![Version](https://img.shields.io/badge/version-v7.2.1-blue.svg)](docs/CHANGELOG.md)
-[![Security Gate](https://img.shields.io/badge/security_gate-PASSED_100%2F100-brightgreen.svg)](ultimate_test.bat)
-[![Engines](https://img.shields.io/badge/engines-Go_1.21+_|_Rust_1.70+-orange.svg)](docs/LANGUAGE.md)
-[![Benchmark](https://img.shields.io/badge/benchmark-100%25_Recall_|_100%25_Specificity-success.svg)](docs/TESTING.md)
+[![Self-Scan](https://img.shields.io/badge/self--scan-100%2F100_PASSED_(1.45s)-brightgreen.svg)](docs/TESTING.md)
+[![Go Tests](https://img.shields.io/badge/go_tests-13_packages_passing-00ADD8.svg)](docs/TESTING.md)
+[![Rust Tests](https://img.shields.io/badge/rust_tests-78_unit_tests_passing-orange.svg)](docs/TESTING.md)
 [![SARIF](https://img.shields.io/badge/SARIF-2.1.0_Compliant-purple.svg)](internal/report/sarif.go)
 [![Platform](https://img.shields.io/badge/platform-Windows_10%2F11-lightgrey.svg)](docs/SETUP.md)
 [![License](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](LICENSE)
 
 ---
 
-## What is VibeGuard?
+## Why VibeGuard? (Key Highlights)
 
-**VibeGuard** is a dual-engine security scanner built in **Go** + **Rust** that acts as an autonomous Git pre-push firewall. Before any code leaves your machine, it:
+- **Automatic Git Pre-Push Firewall:** Intercepts `git push` automatically, unpacks the exact commit tree via `git archive`, and blocks pushes fail-closed when critical or high-risk security issues are found.
+- **Dual-Engine Go + Rust Architecture:** Combines a fast native **Rust scanner (`vibeguard-scanner.exe`)** for secrets, SAST, taint tracking, and Docker checks with a **Go CLI orchestrator (`vibeguard.exe`)** for dependency/CVE auditing, Git snapshots, and reporting (plus a pure-Go fallback engine).
+- **Lexer-Backed Multi-Language AST & Taint Engine:** Pure-Rust lexer & recursive-descent expression parser (`scanner/ast/lexer.rs`) across **Python, JavaScript, TypeScript, Go, Java, Ruby, and PHP** — handles multi-line signatures, template literals, triple-quoted docstrings, and block comments cleanly with zero C/`cl.exe` dependencies.
+- **Fast Pruned Scanning (~1.4s Self-Scan):** Skips build/vendor trees (`target/`, `node_modules/`, `.venv/`, `dist/`, `build/`) before reading files and probes unknown files using a 1KB NUL-byte binary check.
+- **50 Built-In Offline Advisories + Live Google OSV Cache:** Ships with an offline vulnerability database (`50` advisories across `49` packages in `npm`, `PyPI`, `Go`, and `crates.io`) paired with a 24h TTL local + global OSV cache and Stale-While-Revalidate fallback.
+- **Actionable Reports Everywhere:** Outputs clean terminal tables with masked secret evidence (`AKIA1234****`), interactive HTML with PDF export, JSON, and **SARIF 2.1.0** (`VibeGuard v7.2.1`) for GitHub Code Scanning.
+- **Windows Antivirus Awareness:** Detects Windows Defender / EDR blocks (`Win32` error interception + WMI AV lookup) and surfaces clear unblock steps.
 
-- 🔍 Scans for **hardcoded secrets, API keys, and credentials**
-- 🛡️ Performs **deep static analysis** (SQLi, CMDi, SSRF, XSS, path traversal, deserialization, weak crypto)
-- ⚡ **Sub-Second Performance & Massive Algorithmic Scaling** (106+ files in ~0.65s; 10,000 files in ~15.2s; $O(L + C \cdot P)$ call-site indexing)
-- 💾 **Two-Tier Vulnerability Intelligence** (Global system cache + local project cache, 24h TTL, anti-poisoning & SWR fallback)
-- 📦 Audits **open-source dependencies** for known CVEs (offline-capable)
-- 🐳 Validates **Docker & Docker Compose** security configuration
-- 📊 Generates **terminal, HTML, JSON, and SARIF 2.1.0** reports
-- 🚫 **Blocks** the push automatically if critical or high findings are found
-
-```
-  git push
-     │
-     ▼
- VibeGuard Pre-Push Hook (automatic)
-     │
-     ├── Rust Scanner  ─── Secrets, SAST, Docker
-     ├── Go Orchestrator ── Dependencies, OSV CVE lookup
-     │
-     ├── Score >= 90?  → [PASS]  Push proceeds
-     └── Score < 90?   → [BLOCK] Push aborted + detailed report
+```text
+  git push  ──►  Pre-Push Hook (commit tree extracted via git archive)
+                      │
+                      ├── Rust Engine  ──► Secrets, Lexer AST SAST, Taint, Docker, Config
+                      ├── Go Engine    ──► Manifest Discovery, Offline DB + OSV CVE Lookup
+                      │
+                      ├── Score >= 90 & No Blockers  ──►  [PASS]  Push proceeds cleanly
+                      └── Critical / High Findings   ──►  [BLOCK] Push aborted + report
 ```
 
 ---
 
-## Running VibeGuard — Two Methods
+## Quick Start (30 Seconds)
 
-VibeGuard can be run in **two ways**, depending on whether you have installed it globally:
-
----
-
-### Method 1 — Direct `.exe` (No Installation Required)
-
-Run `vibeguard.exe` directly from the repository root. This always uses the **latest built binary** in the project folder.
-
+### Option A — Global Install (Recommended for Daily Use)
 ```powershell
-# From the cyberhackathon repository root:
-
-# See version
-.\vibeguard.exe version
-
-# Scan a project
-.\vibeguard.exe scan .
-.\vibeguard.exe scan "C:\Users\YourName\Projects\MyApp"
-
-# Initialize the Git pre-push hook (run once per repo)
-.\vibeguard.exe init
-
-# Generate an HTML audit report
-.\vibeguard.exe report . --format html --output reports/audit.html
-
-# Interactive commit + scan + push workflow
-.\vibeguard.exe push
-
-# Show help
-.\vibeguard.exe help
-```
-
-> **When to use this:** When you want to use the version in the repo directly, or when testing after a new build without re-running setup.
-
----
-
-### Method 2 — Global `vibeguard` Command (After Installation)
-
-After running `scripts\windows\setup.bat`, VibeGuard is installed globally at `%LOCALAPPDATA%\VibeGuard` and added to your User `PATH`. You can then use `vibeguard` from **any folder, any terminal**, without `.\` or a full path.
-
-```powershell
-# Works from ANY directory — no .\ needed:
-
-vibeguard version
-
-vibeguard scan .
-vibeguard scan "C:\Users\YourName\Projects\MyApp"
-
-vibeguard init
-vibeguard push
-vibeguard report . --format html
-vibeguard help
-```
-
-> **When to use this:** After running `setup.bat` once. This is the recommended mode for day-to-day use — the hook installed in any repository will automatically call the globally-installed binary.
-
----
-
-### How to Install Globally (One-Time Setup)
-
-```powershell
-# From the cyberhackathon repository root:
-scripts\windows\setup.bat
-```
-
-**What setup.bat does:**
-1. Copies `vibeguard.exe` and `vibeguard-scanner.exe` to `%LOCALAPPDATA%\VibeGuard\`
-2. Adds `%LOCALAPPDATA%\VibeGuard` to your Windows User `PATH` (no admin required)
-3. Initializes the `.vibeguard/` config folder and Git hook in the repo
-
-After setup, **open a new terminal** and you'll have the `vibeguard` command available everywhere.
-
-```powershell
-# Verify global install:
-vibeguard version
-where vibeguard
-```
-
----
-
-### Difference at a Glance
-
-| | `.\vibeguard.exe` | `vibeguard` (global) |
-|:--|:--|:--|
-| **Requires installation?** | No | Yes (run `setup.bat` once) |
-| **Works from any folder?** | No — must be in repo root | **Yes — anywhere** |
-| **Used by Git hook?** | No | **Yes** (hook calls global binary) |
-| **Reflects latest build?** | Always (local exe) | After re-running `setup.bat` |
-| **Best for** | Testing new builds | Day-to-day use |
-
----
-
-## Quick Start
-
-```powershell
-# Step 1: Clone the repository
 git clone https://github.com/Ranaveer9177/cyberhackathon.git
 cd cyberhackathon
 
-# Step 2: Install globally (one-time)
+# 1. Install vibeguard & scanner globally into %LOCALAPPDATA%\VibeGuard
 scripts\windows\setup.bat
 
-# Step 3: Open a NEW terminal, then verify
+# 2. Open a NEW terminal, verify install, and protect any Git repo
 vibeguard version
-
-# Step 4: Initialize the hook in any Git repo you want to protect
 cd C:\path\to\your\project
 vibeguard init
 
-# Step 5: That's it! Every git push is now automatically secured.
+# 3. Every push is now protected automatically
 git push
 ```
+
+### Option B — Portable / Direct Repo Binary (Zero Install)
+```powershell
+# Run directly from repository root without touching PATH:
+.\vibeguard.exe version
+.\vibeguard.exe scan . --offline
+.\vibeguard.exe scan "C:\path\to\your\project"
+.\vibeguard.exe report . --format sarif --output reports/scan.sarif --offline
+.\vibeguard.exe report . --format html --output reports/audit.html --offline
+```
+
+| Mode | Command | Works from Any Folder | Used by Git Hook | Uses Latest Local Build |
+| :--- | :--- | :---: | :---: | :---: |
+| **Direct Binary** | `.\vibeguard.exe` | Repo root only | Fallback | Immediately |
+| **Global CLI** | `vibeguard` | Yes (`User PATH`) | Yes (trusted primary) | After `setup.bat` or `build.bat` |
 
 ---
 
 ## Building from Source
 
-If you want to compile VibeGuard yourself (requires Go 1.21+ and Rust 1.70+):
+Requires **Go 1.21+** and **Rust 1.70+**:
 
 ```powershell
-# From the cyberhackathon repository root:
+# Compiles release Rust scanner + Go CLI and refreshes %LOCALAPPDATA%\VibeGuard
 scripts\windows\build.bat
 ```
 
-**What build.bat does:**
-1. Checks for Go, Rust, and Cargo compilers
-2. Compiles the Rust scanner engine (`cargo build --release`)
-3. Compiles the Go CLI orchestrator (`go build ./cmd/vibeguard`)
-4. Copies both binaries to `%LOCALAPPDATA%\VibeGuard`
-
-After building, the new binaries are live immediately in `%LOCALAPPDATA%\VibeGuard`.
-
-```powershell
-# Verify the new build:
-vibeguard version       # global (updated by build.bat)
-.\vibeguard.exe version  # local repo copy
-```
+What `build.bat` produces:
+1. `vibeguard-scanner.exe` and `scanner\scanner.exe` (`cargo build --release`)
+2. `vibeguard.exe` (`go build -buildvcs=false -o vibeguard.exe ./cmd/vibeguard`)
+3. Copies updated binaries to `%LOCALAPPDATA%\VibeGuard\`
 
 ---
 
-## All Commands Reference
+## CLI Command Reference
 
-```
+```text
 vibeguard <command> [<project-path>] [options]
 
 Commands:
-  scan [<path>]              Run full security scan and evaluate deployment gate
-  report [<path>]            Generate HTML, JSON, or SARIF 2.1.0 security reports
-  benchmark [<path>]         Run precision/recall quality benchmark
-  init [<path>]              Install Git pre-push hook and create .vibeguard/ config
-  uninstall [<path>]         Remove VibeGuard Git pre-push hook
-  status [<path>]            Show Git repository and security gate status
-  push [<path>]              Interactive: stage changes → scan → push safely
-  defender-check             Inspect Windows Defender status and test desktop alert
-  db <status|import|export>  Manage the local offline security vulnerability database
-  cache-refresh              Clear local OSV vulnerability intelligence cache
-  version                    Show VibeGuard version
-  help                       Show this help message
+  init [<repo-path>]                             Install Git pre-push hook & .vibeguard/ config
+  uninstall [<repo-path>]                        Remove VibeGuard Git pre-push hook
+  status [<repo-path>]                           Show Git repository and security gate status
+  push [<repo-path>]                             Interactive stage -> scan -> push workflow
+  scan [<project-path>] [options]                Run security scan & evaluate policy gate
+  report [<project-path>] [options]              Generate terminal/JSON/HTML/SARIF report
+  benchmark [<project-path>] [options]           Run precision/recall quality benchmark
+  defender-check [--test-popup]                  Check Windows Defender status & alert popup
+  db <status|import|export|seed|query>           Manage local offline vulnerability database
+  cache-refresh                                  Purge cached OSV vulnerability responses
+  version                                        Print VibeGuard version (7.2.1)
+  help                                           Show usage instructions
 
 Options:
-  --format, -f <fmt>     Output format: terminal (default), json, html, sarif
-  --output, -o <path>    Custom report output path
-  --offline              Use only local database — zero internet required
-  --include-tests        Include test directories in scan
-  --include-docs         Include markdown/documentation files in scan
-  --verbose, -v          Show low severity findings and detailed evidence
-  --all                  Show all findings including informational notices
-  --hook                 Apply gate policy from .vibeguard/config.json
+  --format, -f <fmt>     terminal (default), json, html, sarif
+  --output, -o <path>    Custom output file path
+  --offline              Air-gapped mode: query local security.db & cache only
+  --refresh-cache        Purge local OSV cache before querying
+  --include-tests        Include unit tests and test fixtures in scan
+  --include-docs         Include markdown and documentation files in scan
+  --show-excluded        Print excluded file counts and breakdown
+  --verbose, -v          Show low-severity findings and detailed evidence
+  --all                  Show all findings including informational items
+  --hook                 Enforce gate thresholds from .vibeguard/config.json
 
 Exit Codes:
-  0  PASS   — Security scan passed, safe to push
-  1  BLOCK  — Critical or high findings found, push blocked
-  2  ERROR  — Scanner or runtime error
-  3  CONFIG — Format or configuration error
-  4  OFFLINE — Vulnerability DB unreachable with fail_closed enabled
+  0  PASS             Scan passed, safe to deploy/push
+  1  BLOCK            Critical or high findings triggered gate policy
+  2  ERROR            Runtime or CLI syntax error
+  3  CONFIG / FORMAT  Unsupported format or invalid configuration
+  4  OSV UNAVAILABLE  Vulnerability intel unreachable with fail_closed enabled
 ```
 
 ---
 
-## What VibeGuard Detects
+## Security Coverage
 
-### Secrets & Credentials
-- AWS Access Keys (`AKIA...`) and Secret Keys
-- GitHub Personal Access Tokens (`ghp_...`)
-- Stripe Live/Secret Keys (`sk_live_...`)
-- Slack Tokens (`xoxb-...`), SendGrid Keys (`SG....`)
-- Private key PEM blocks (RSA, EC, OPENSSH)
-- Database connection strings with embedded passwords (PostgreSQL, MySQL, Redis, MongoDB)
-- Hardcoded passwords in equality comparisons (`if key == "MASTER_ADMIN_KEY_..."`)
-- Evidence auto-masked: shows first 8 characters then `****`
+### 1. Secrets & Credentials (`VG-SEC-*`, `VG-SECRET-*`, `VG-GIT-001`)
+- AWS Access Keys (`AKIA...`), GitHub PATs (`ghp_...`), Stripe Live Keys (`sk_live_...`), Slack (`xox...`), SendGrid, Private PEM keys, Bearer/JWT tokens, and DB connection strings with embedded credentials.
+- Context-aware 10-factor confidence scoring filters out equality checks (`==`, `!=`), placeholders (`changeme`), and low-confidence doc examples.
+- Automatically masks secret values in terminal/JSON/HTML/SARIF reports (`AKIA1234****`, `password=********`).
 
-### Static Analysis (SAST)
-| Vulnerability | CWE | Detection Method |
-|:--|:--|:--|
-| SQL Injection | CWE-89 | f-strings, concatenation, `.format()` in SQL |
-| Command Injection | CWE-78 | `os.system()`, `subprocess(shell=True)`, `exec.Command()` |
-| Argument Injection | CWE-88 | User input in subprocess argument lists |
-| SSRF | CWE-918 | User-controlled URLs in `requests`, `urllib`, `httpx` |
-| Path Traversal | CWE-22 | Dynamic paths in `open()`, `pathlib` |
-| XSS / Template Injection | CWE-79 | `Markup()`, `render_template_string()` |
-| Insecure Deserialization | CWE-502 | `pickle.loads()`, `yaml.unsafe_load()`, `marshal.loads()` |
-| Weak Crypto | CWE-327 | MD5, SHA-1, DES, RC4 for security operations |
-| Insecure PRNG | CWE-330 | `random.random()`, `random.choice()` for auth tokens |
-| Debug in Production | CWE-489 | `app.run(debug=True)` |
+### 2. Static Analysis & Taint Tracking (`VG-SAST-001` – `VG-SAST-009`, `VG-AUTH-*`, `VG-WEBHOOK-001`)
+| Vulnerability | Rule ID | CWE | Method |
+| :--- | :--- | :---: | :--- |
+| SQL Injection | `VG-SAST-001` | CWE-89 | Taint tracking + f-strings, concatenation, `fmt.Sprintf`, `.format()` |
+| OS / Shell Command Injection | `VG-SAST-002` / `008` | CWE-78 | `os.system`, `subprocess(..., shell=True)`, `exec.Command`, `child_process` |
+| Dynamic Code Evaluation | `VG-SAST-003` | CWE-95 | `eval()`, `exec()`, `Function()` outside neutralized docstrings/comments |
+| TLS Verification Disabled | `VG-SAST-004` | CWE-295 | `verify=False`, `InsecureSkipVerify: true`, `rejectUnauthorized: false` |
+| Weak Cryptography / Hashing | `VG-SAST-005` / `VG-AUTH-001` | CWE-327 / 916 | MD5, SHA-1, DES, RC4, weak PRNG tokens (`VG-AUTH-002`) |
+| Plaintext HTTP Endpoints | `VG-SAST-006` | CWE-319 | Non-loopback plaintext HTTP URLs |
+| Hardcoded Source Credentials | `VG-SAST-007` / `VG-AUTH-003` | CWE-798 | Secret assignments & hardcoded Bearer/JWT tokens |
+| Insecure Deserialization | `VG-SAST-009` | CWE-502 | `pickle.loads()`, `yaml.unsafe_load()`, `marshal.loads()` |
+| Missing Webhook Signature | `VG-WEBHOOK-001` | CWE-345 | Webhook body consumption without HMAC / signature header verification |
 
-### Container Security (Docker & Compose)
-- Container running as root (no `USER` instruction)
-- Missing `HEALTHCHECK` directive
-- Broad `COPY . .` bundling sensitive files
-- Exposed database/cache ports (`5432`, `3306`, `6379`)
-- `privileged: true`, host mounts, `network_mode: host`
+### 3. Container & Infrastructure (`VG-DCK-001` – `VG-DCK-016`, `VG-CFG-*`)
+- **Dockerfiles (`Dockerfile`, `Dockerfile.*`):** Missing non-root `USER`, embedded `ENV` secrets, `COPY . .` without `.dockerignore` leaking `.env`, missing `HEALTHCHECK`, `:latest` tags.
+- **Docker Compose:** Exposed DB/Redis ports (`5432`, `3306`, `27017`, `6379`), `user: root`, `privileged: true`, dangerous Linux capabilities, `network_mode: host`, `pid/ipc: host`, `/var/run/docker.sock` mounts.
 
-### Software Composition Analysis (SCA)
-- Parses `requirements.txt`, `package.json`, `go.mod`, `Cargo.toml`
-- Checks against local offline database (`security.db`) — no internet needed
-- Reports exact safe upgrade versions for every vulnerable package
+### 4. Dependency Auditing & Offline Database (SCA)
+- **Supported Manifests:** `go.mod` (both block and single-line `require`), `package.json`, `package-lock.json`, `requirements.txt`, `Cargo.toml`, `Cargo.lock`.
+- **Offline Seed Database:** `50` verified advisories across `49` packages spanning **npm, PyPI, Go, and crates.io**.
+
+```powershell
+# Re-seed, inspect, import, export, or query local advisories offline:
+vibeguard db seed
+vibeguard db status
+vibeguard db query minimist 1.2.5 --ecosystem npm
+vibeguard db import path\to\advisories.json
+```
 
 ---
 
-## Safe Controls — Zero False Positives
+## Verified Safe Controls (Zero False Positives)
 
-VibeGuard's semantic analysis clears these patterns correctly:
-
-| Pattern | Result |
-|:--|:---:|
-| `cursor.execute("SELECT * FROM users WHERE id = ?", (uid,))` | ✅ CLEAN |
-| `user_id = int(request.args["id"])` then used in query | ✅ CLEAN |
-| `subprocess.run(["git", "status"])` — constant args | ✅ CLEAN |
-| `subprocess.run(["echo", shlex.quote(user_input)])` | ✅ CLEAN |
-| `requests.get("https://api.github.com/status")` | ✅ CLEAN |
-| `Markup(html.escape(user_input))` | ✅ CLEAN |
-| `secrets.token_urlsafe(32)`, `uuid.uuid4()` | ✅ CLEAN |
-| `random.randint(1, 6)` in game/simulation code | ✅ CLEAN |
-| `json.loads(data)`, `yaml.safe_load(data)` | ✅ CLEAN |
-| `open(os.path.join(DIR, os.path.basename(filename)))` | ✅ CLEAN |
-| `if parsed.netloc in ALLOWED_HOSTS: requests.get(url)` | ✅ CLEAN |
-| `REDIS_URL = "redis://localhost:6379"` (no password) | ✅ CLEAN |
+| Safe Code Pattern | Engine Decision |
+| :--- | :---: |
+| `cursor.execute("SELECT * FROM users WHERE id = ?", (uid,))` | ✅ **CLEAN** |
+| `uid = int(request.args["id"])` before SQL sink | ✅ **CLEAN** |
+| `subprocess.run(["echo", shlex.quote(user_input)])` | ✅ **CLEAN** |
+| `subprocess.run(["git", "status"])` (constant args, no shell) | ✅ **CLEAN** |
+| `yaml.safe_load(data)` / `yaml.load(data, Loader=yaml.SafeLoader)` | ✅ **CLEAN** |
+| `eval("example")` inside Python docstrings (`"""..."""`) or `/* ... */` comments | ✅ **CLEAN** |
+| `if token == "expected":` equality checks | ✅ **CLEAN** |
+| `open(os.path.join(DIR, os.path.basename(filename)))` | ✅ **CLEAN** |
 
 ---
 
-## Benchmark Results & Performance Scaling
+## Verified Test & Performance Metrics
 
-### 1. Accuracy & Precision Matrix
-Verified against the `FastNote/vibeguard-benchmark/` matrix — 46 deterministic test fixtures:
+Measured locally after the modularization, lexer AST, and pruning upgrades:
 
-```
-╔═══════════════════════════════════════════════════════════════╗
-║          VIBEGUARD BENCHMARK SCORECARD (v7.2.1)               ║
-╠═══════════════════════════════════════════════════════════════╣
-║  True Positives (Detected):       80 / 80   → 100.0% Recall  ║
-║  False Negatives (Missed):         0 / 80   →   0.0% Miss    ║
-║  True Negatives (Safe & Clean):   18 / 18   → 100.0% Specific║
-║  False Positives on Safe Code:     0 / 18   →   0.0% FP      ║
-║  Cross-File Taint Propagation:    100.0%    (all hops traced) ║
-╠═══════════════════════════════════════════════════════════════╣
-║  ACCURACY: 100.0% Sensitivity / 100.0% Specificity            ║
-║  GATE:     🔴 BLOCKED (High & Critical findings halted)        ║
-╚═══════════════════════════════════════════════════════════════╝
-```
-
-### 2. High-Throughput Performance & Scalability Benchmarks
-VibeGuard is engineered for enterprise-scale codebases with zero memory degradation:
-
-| Test Corpus | Files Scanned | Execution Time | Memory / FD Leak | Gate Result |
-| :--- | :---: | :---: | :---: | :---: |
-| **VibeGuard Repository (Self-Scan)** | 106+ | **0.658s – 1.044s** | None | **100/100 PASSED** |
-| **Monolithic AST Benchmark** | 2,091 | **5.32s** | None | **100/100 PASSED** |
-| **Synthetic Scale Stress Suite 1** | 5,000 | **5.719s** | None | **100/100 PASSED** |
-| **Synthetic Scale Stress Suite 2** | 10,000 | **15.191s** | None | **100/100 PASSED** |
-
-> **Architectural Protections for 35,000+ Files:**
-> - **Two-Tier OSV Cache & 24h TTL**: Global (`%LOCALAPPDATA%\VibeGuard\cache\osv`) + local target cache with Stale-While-Revalidate and anti-poisoning validation.
-> - **In-Place Live Progress**: Real-time package counters on Stage 4 eliminate terminal freezes.
-> - **Adaptive Timeout Engine**: Dynamically calculates $5\text{s} \text{ per } 100 \text{ files}$ (clamped between 300s and 1,200s), eliminating timeout failures on massive repos.
-> - **Binary Sniffing**: 1KB traversal probe detects NUL bytes (`buffer_is_binary`) and skips non-source files instantly.
-> - **Early Subtree Pruning**: Traversal skips `.git`, `node_modules`, `vendor`, and build artifacts before descending into subdirectories.
-
----
-
-## Developer Security Model: Why Flag `.env` When in `.gitignore`?
-
-Developers often ask: *"If my `.env` is listed in `.gitignore`, it won't be pushed to GitHub, so why does VibeGuard flag it?"*
-
-VibeGuard operates on the **Defense-in-Depth** security principle:
-
-```
-Developer Workstation
-      │
-      ├── 1. Accidental Bypass: `git add -f .env` or `git commit -a` bypasses .gitignore
-      ├── 2. Docker Image Leaks: `COPY . .` in Dockerfile bundles .env into public images
-      ├── 3. Local Malware / Supply Chain: Malicious npm/pip packages harvest local plaintext .env
-      │
-      ▼
-   Solution:
-      • Manual Scan (`vibeguard scan .`): Alerts developer that secrets exist locally.
-      • Push Firewall (`git push` hook): Scans exact commit snapshot (`git archive`).
-        If .env was correctly ignored by git, it is NOT in the commit and does NOT block the push!
-```
-
-1. **`.gitignore` Only Protects Git — Not Your Computer**: A plaintext `.env` on your workstation can still be read by rogue npm/pip dependencies, devtools, or local malware.
-2. **Container Leaks**: If your project has a `Dockerfile` with `COPY . .` without a `.dockerignore`, Docker will copy `.env` directly into the final container image, publishing your database and cloud credentials even if Git ignored it.
-3. **Pre-Push Snapshot Isolation**: When you run `git push`, VibeGuard extracts the exact commit tree via `git archive`. If `.env` is genuinely ignored, **it is not included in the push snapshot and your push proceeds cleanly**.
+| Verification Check | Verified Result |
+| :--- | :--- |
+| **Go Test Suite (`go test -count=1 ./...` & `go vet ./...`)** | **All 13 Go packages PASS** |
+| **Rust Engine (`cargo test`, `cargo clippy -- -D warnings`, `cargo fmt --check`)** | **78 / 78 unit tests PASS**, 0 Clippy warnings |
+| **Repository Self-Scan (`vibeguard.exe scan . --offline`)** | **`100/100 PASSED`** in **`1.45s`** (`113` files scanned, `43` excluded) |
+| **Vulnerable Ephemeral Fixture Scan (`--offline`)** | **Exit `1` (`BLOCKED`)**, Score `52/100` (caught SQLi + CVEs, ignored docstring decoy) |
+| **Clean Ephemeral Fixture Scan (`--offline`)** | **Exit `0` (`PASSED`)**, Score `100/100` (ignored docstring `eval` decoy) |
+| **FastNote Benchmark Suite** | **100% Recall (80/80)**, **100% Specificity (18/18 safe controls)** |
 
 ---
 
 ## Configuration (`.vibeguard/config.json`)
 
+Default configuration generated by `vibeguard init`:
+
 ```json
 {
-  "version": "7.2.1",
-  "gate": {
-    "block_on_critical": true,
-    "block_on_high": true,
-    "min_score": 90
-  },
-  "scanners": {
-    "secrets": true,
-    "sast": true,
-    "sca": true,
-    "docker": true,
-    "config": true
-  },
+  "block_on": ["critical", "high"],
+  "scan_mode": "full",
+  "dependency_scan": true,
+  "secret_scan": true,
+  "source_scan": true,
+  "report_format": "terminal",
+  "fail_closed": true,
   "exclude": [
-    "vendor/**",
-    "node_modules/**",
-    "dist/**",
-    "build/**"
+    ".git",
+    ".vibeguard",
+    "reports",
+    "tests",
+    "rules",
+    "*.md",
+    "*.markdown",
+    "*.rst",
+    "*.adoc"
   ]
 }
 ```
 
 ---
 
-## Offline Mode (Air-Gapped)
+## Project Structure
 
-VibeGuard ships with an **embedded local vulnerability database** that works with zero internet:
-
-```powershell
-# Import vulnerability data into local database
-vibeguard db import path\to\osv-data.json
-
-# Check local database status
-vibeguard db status
-
-# Run scan using only local database (no internet calls)
-vibeguard scan . --offline
+```text
+cyberhackathon/
+├── vibeguard.exe                     ← Prebuilt Go CLI orchestrator
+├── vibeguard-scanner.exe             ← Prebuilt Rust scanner engine
+├── ultimate_test.bat                 ← 8-stage weighted verification suite
+│
+├── cmd/vibeguard/                    ← Modular Go CLI entry & subcommands
+│   ├── main.go                       ← Dispatch, usage, defender-check
+│   ├── cmd_scan.go                   ← Scan & report workflows
+│   ├── cmd_git.go                    ← init, uninstall, status, push
+│   ├── cmd_db.go                     ← Offline CVE DB CLI commands
+│   └── cmd_bench.go                  ← Precision/recall benchmark runner
+│
+├── internal/                         ← Go packages
+│   ├── config/                       ← Config loader & shared AppVersion ("7.2.1")
+│   ├── database/                     ← Offline security.db & 50-CVE seed corpus
+│   ├── dependencies/                 ← Pruned manifest discovery & parsers
+│   ├── osv/                          ← Pooled Google OSV client & 2-tier cache
+│   ├── scanner/                      ← Bridge (runner.go), rules.go, internal_scanner.go, dedup.go
+│   ├── report/                       ← Terminal, JSON, HTML, SARIF 2.1.0, progress UI
+│   ├── risk/, gate/, baseline/       ← Risk scoring (0-100), policy gate & baselines
+│   ├── git/                          ← Pre-push hook & pure-Go git archive extractor
+│   └── defender/                     ← Windows Defender detection & modal alerts
+│
+├── scanner/                          ← Rust static analysis engine
+│   ├── src/                          ← main.rs, sast.rs, sast_taint.rs, sast_tests.rs, secrets.rs, docker.rs
+│   ├── ast/                          ← lexer.rs + 7 language parsers (py, js, ts, go, java, rb, php)
+│   ├── semantic/, taint/, rules/     ← Project symbol table, taint engine & semantic sinks
+│   ├── frameworks/, findings/        ← Framework models & multi-detector correlation
+│   └── pipeline/                     ← 20-stage analysis pipeline metadata
+│
+├── scripts/windows/                  ← setup.bat, build.bat, run_test.bat, hook helpers
+├── docs/                             ← Architecture, rules, testing, setup & changelog
+└── .vibeguard/                       ← Repo policy config & security.db store
 ```
-
-The local database is stored at `.vibeguard\database\security.db` and supports Go, npm, PyPI, and Crates.io ecosystems.
 
 ---
 
@@ -406,18 +277,13 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
+      - uses: actions/setup-go@v5
         with:
           go-version: '1.21'
-
-      - name: Build VibeGuard
+      - name: Build CLI
         run: go build -o vibeguard.exe ./cmd/vibeguard
-
-      - name: Run Security Scan (SARIF)
-        run: .\vibeguard.exe scan . --format sarif --output results.sarif
-
+      - name: Run Offline Security Scan (SARIF 2.1.0)
+        run: .\vibeguard.exe report . --format sarif --output results.sarif --offline
       - name: Upload SARIF to GitHub Security Tab
         uses: github/codeql-action/upload-sarif@v3
         if: always()
@@ -427,80 +293,29 @@ jobs:
 
 ---
 
-## Project Structure
-
-```
-cyberhackathon/
-├── vibeguard.exe              ← Go CLI (run directly with .\vibeguard.exe)
-├── vibeguard-scanner.exe      ← Rust scanner binary
-├── ultimate_test.bat          ← Full 8-stage test suite
-│
-├── cmd/vibeguard/             ← Go CLI source code
-├── internal/                  ← Go packages (scanner, report, gate, risk, osv)
-├── scanner/                   ← Rust scanner engine source
-│   └── src/
-│       ├── rules/             ← Detection rules (SQLi, SSRF, SAST, secrets…)
-│       ├── taint/             ← Taint propagation engine
-│       └── ast/               ← AST parsers (Python, Go, JS, Rust…)
-│
-├── scripts/windows/
-│   ├── setup.bat              ← Global install script (run once)
-│   ├── build.bat              ← Build from source (needs Go + Rust)
-│   ├── run_test.bat           ← Health check suite
-│   ├── install_hook.bat       ← Install Git pre-push hook
-│   └── uninstall_hook.bat     ← Remove Git pre-push hook
-│
-├── docs/                      ← Full documentation
-│   ├── ARCHITECTURE.md
-│   ├── RULES.md
-│   ├── SETUP.md
-│   ├── TESTING.md
-│   └── CHANGELOG.md
-│
-└── .vibeguard/                ← Per-repo config (auto-created by vibeguard init)
-    ├── config.json
-    └── database/security.db  ← Local offline vulnerability database
-```
-
----
-
-## Scripts Reference
-
-| Script | Purpose | Prerequisites |
-|:--|:--|:--|
-| `scripts\windows\setup.bat` | Install prebuilt binaries globally, configure PATH | None (no compilers) |
-| `scripts\windows\build.bat` | Compile from source, update global install | Go 1.21+, Rust 1.70+ |
-| `scripts\windows\run_test.bat` | Health check: CLI, scanner, version, report, gate | Installed VibeGuard |
-| `scripts\windows\install_hook.bat` | Install `.git/hooks/pre-push` in current repo | Installed VibeGuard |
-| `scripts\windows\uninstall_hook.bat` | Remove pre-push hook from current repo | None |
-| `ultimate_test.bat` | 8-stage weighted test: vet, clippy, build, CLI health | Go 1.21+, Rust 1.70+ |
-
----
-
-## Documentation
+## Documentation Index
 
 | Document | Description |
-|:--|:--|
-| [FEATURES.md](docs/FEATURES.md) | **Feature Specifications**: Complete engine reference, detection rules, CLI commands & Defender heuristics |
-| [SETUP.md](docs/SETUP.md) | Global installation, PATH configuration, portable setup details |
-| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Multi-engine architecture, IPC protocol, subsystem boundaries & caching |
-| [DEEP_SCANNER_ARCHITECTURE.md](docs/DEEP_SCANNER_ARCHITECTURE.md) | 20-stage pipeline, AST modeling, interprocedural taint propagation & binary sniffing |
-| [RULES.md](docs/RULES.md) | All built-in rules, CWE mappings, confidence scoring algorithms |
-| [LANGUAGE.md](docs/LANGUAGE.md) | Architecture rationale: why Go + Rust, performance analysis |
-| [TESTING.md](docs/TESTING.md) | Test suites, chaos engineering domains, scale benchmarks |
-| [ROADMAP.md](docs/ROADMAP.md) | Strategic evolution roadmap, completed versions & future horizons |
-| [CHANGELOG.md](docs/CHANGELOG.md) | Comprehensive release history from v0.1.0 → v7.2.1 |
-| [TERMS.md](TERMS.md) | Acceptable use policy, privacy guarantees, ethical standards |
+| :--- | :--- |
+| [FEATURES.md](docs/FEATURES.md) | Complete engine feature specifications, rules, and OSV caching |
+| [SETUP.md](docs/SETUP.md) | Global Windows install, PATH setup, and binary resolution order |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Dual-engine Go + Rust architecture, IPC, and repository layout |
+| [DEEP_SCANNER_ARCHITECTURE.md](docs/DEEP_SCANNER_ARCHITECTURE.md) | 20-stage pipeline, lexer AST modeling, taint tracking, and binary sniffing |
+| [RULES.md](docs/RULES.md) | Built-in detection rule catalog, CWEs, confidence scoring, and exclusions |
+| [LANGUAGE.md](docs/LANGUAGE.md) | Go + Rust design rationale and dependency overview |
+| [TESTING.md](docs/TESTING.md) | Test suites, scale benchmarks, and verification steps |
+| [ROADMAP.md](docs/ROADMAP.md) | Milestone history and future engineering horizons |
+| [CHANGELOG.md](docs/CHANGELOG.md) | Release changelog through `v7.2.1` |
+| [TERMS.md](TERMS.md) | Acceptable use policy and privacy guarantees |
 
 ---
 
 ## Team
 
-**Team SPARK** — Sreenidhi Institute of Science and Technology  
-CyberHackathon 2.0
+**Team SPARK** — Sreenidhi Institute of Science and Technology (CyberHackathon 2.0)
 
 | Name | Roll Number |
-|:--|:--|
+| :--- | :--- |
 | B. Poojitha | 24311A6201 |
 | Y. Bhavya Sri | 24311A6203 |
 | A. Ranaveer | 24311A6211 |
@@ -510,9 +325,4 @@ CyberHackathon 2.0
 
 ## License
 
-VibeGuard is open-source software licensed under the **[Apache License 2.0](LICENSE)**.  
-See [TERMS.md](TERMS.md) for usage policies, privacy guarantees, and ethical security standards.
-
----
-
-*Developed with ❤️ by Team SPARK — VibeGuard Core Security Engineering.*
+Licensed under the **[Apache License 2.0](LICENSE)**. See [TERMS.md](TERMS.md) for acceptable use and privacy guarantees.

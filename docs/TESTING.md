@@ -16,6 +16,7 @@ go test -v ./...
 - `cmd/vibeguard`: CLI input validation, version (`v7.2.1`), format parsing, and exit codes.
 - `internal/baseline`: Baseline loading, suppression matching, expiration, and corrupt file fail-closed logic.
 - `internal/config`: Default configuration loading, JSON validation, and exclusion path matching.
+- `internal/database`: Offline `security.db` seed corpus (50 advisories across 49 packages), semver lookups (Go/PyPI/npm/crates.io), and import/export.
 - `internal/defender`: Windows Defender & AV detection, WMI product queries, Win32 error analysis, and pop-up modal logic.
 - `internal/dependencies`: Manifest parsing (Go, npm, Python, Cargo) and exclusion filtering.
 - `internal/errors`: Structured machine-readable error codes (`VG-E001` through `VG-E008`).
@@ -32,7 +33,7 @@ go test -v ./...
 cargo test --manifest-path scanner/Cargo.toml
 cargo clippy --manifest-path scanner/Cargo.toml -- -D warnings
 ```
-- 16 unit tests verifying recursive scanning, sensitive filenames, credential assignments, evidence masking, data-flow SQL injection f-strings, command injection escalation, weak password hashing, predictable tokens, webhook signature verification, and Docker Compose database ports. 100% clean Clippy.
+- 78 unit tests verifying pure-Rust AST lexing & expression parsing across 7 languages (including triple-quoted docstrings, block comments, JS template literals, and multi-line signatures), SAST docstring/comment suppression, sensitive filenames, credential assignments, evidence masking, data-flow SQL injection f-strings, command injection escalation, weak password hashing, predictable tokens, webhook signature verification, and Docker Compose security rules. Zero Clippy warnings.
 
 ---
 
@@ -221,5 +222,5 @@ To rigorously verify linear algorithmic throughput and zero-leak reliability und
 | **5,000 Files** | Python AST, Go handlers, JS services, YAML configs | **5.719s** | Zero leaks | **PASS (Score: 100/100)** |
 | **10,000 Files** | Heterogeneous multi-language code + nested structures | **15.191s** | Zero leaks | **PASS (Score: 100/100)** |
 
-- **Sub-Second Native Repositories**: Self-scan across 106+ files finishes in **0.658s–1.044s** via Two-Tier OSV caching and early directory pruning.
+- **Sub-Second & Offline Repositories**: Offline self-scan across 113 source files finishes in **1.45s** (`1.412s` core scan) with `target/` pruning and `100/100 PASSED`; live cached scans finish in **0.658s–1.044s** via Two-Tier OSV caching.
 - **Architectural Safeguards**: Adaptive timeout algorithm ($5\text{s} \text{ per } 100 \text{ files}$, clamped 300s–1200s), 8MB file ceiling, and 1,024-byte traversal binary probing prevent OOM errors or stalling on up to 35,000+ files.

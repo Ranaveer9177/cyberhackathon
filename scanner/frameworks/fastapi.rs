@@ -40,10 +40,7 @@ impl FrameworkModel for FastApiModel {
     fn is_request_param(&self, param_name: &str) -> bool {
         let lower = param_name.to_lowercase();
         // Skip common internal dependencies
-        if lower == "db" || lower == "session" || lower == "background_tasks" {
-            return false;
-        }
-        true
+        !(lower == "db" || lower == "session" || lower == "background_tasks")
     }
 
     fn classify_sink(&self, callee_str: &str) -> Option<(TaintKind, &'static str)> {

@@ -1,6 +1,7 @@
 pub mod go;
 pub mod java;
 pub mod javascript;
+pub mod lexer;
 pub mod php;
 pub mod python;
 pub mod ruby;

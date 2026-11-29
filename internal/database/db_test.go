@@ -74,3 +74,48 @@ func TestDatabaseImportExport(t *testing.T) {
 		t.Errorf("expected imported count >= 0, got %d", imported)
 	}
 }
+
+func TestSeedCorpusCoverageAndMetadataAccuracy(t *testing.T) {
+	seed := GetSeedDatabase()
+	if len(seed.Vulnerabilities) < 45 {
+		t.Fatalf("expected expanded seed database (>=45 advisories), got %d", len(seed.Vulnerabilities))
+	}
+	if seed.Metadata.TotalVulnerabilities != len(seed.Vulnerabilities) {
+		t.Errorf("metadata TotalVulnerabilities=%d mismatch actual=%d", seed.Metadata.TotalVulnerabilities, len(seed.Vulnerabilities))
+	}
+	if seed.Metadata.TotalPackages < 40 {
+		t.Errorf("expected >=40 unique packages in seed DB, got %d", seed.Metadata.TotalPackages)
+	}
+
+	tmpDir := t.TempDir()
+	db, err := Open(filepath.Join(tmpDir, "database", "security.db"))
+	if err != nil {
+		t.Fatalf("Open failed: %v", err)
+	}
+
+	cases := []struct {
+		pkg     string
+		version string
+		eco     string
+		wantHit bool
+	}{
+		{"minimist", "1.2.5", "npm", true},
+		{"minimist", "1.2.6", "npm", false},
+		{"Jinja2", "3.1.3", "PyPI", true},
+		{"Jinja2", "3.1.4", "PyPI", false},
+		{"github.com/gin-gonic/gin", "1.9.0", "Go", true},
+		{"github.com/gin-gonic/gin", "1.9.1", "Go", false},
+		{"regex", "1.5.4", "crates.io", true},
+		{"regex", "1.13.1", "crates.io", false},
+	}
+
+	for _, tc := range cases {
+		hits := db.Lookup(tc.pkg, tc.version, tc.eco)
+		if tc.wantHit && len(hits) == 0 {
+			t.Errorf("expected advisory hit for %s@%s (%s)", tc.pkg, tc.version, tc.eco)
+		}
+		if !tc.wantHit && len(hits) > 0 {
+			t.Errorf("expected NO advisory hit for fixed %s@%s (%s), got %d", tc.pkg, tc.version, tc.eco, len(hits))
+		}
+	}
+}

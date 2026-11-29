@@ -15,6 +15,24 @@ type Dependency struct {
 	SourceFile string
 }
 
+func isManifestFile(name string) bool {
+	switch name {
+	case "go.mod", "package-lock.json", "package.json", "requirements.txt", "Cargo.lock", "Cargo.toml":
+		return true
+	default:
+		return false
+	}
+}
+
+func isIgnoredDepDir(name string) bool {
+	switch name {
+	case "node_modules", ".git", ".vibeguard", "vendor", "target", "__pycache__", ".venv", "venv", "dist", "build", "htmlcov", ".pytest_cache":
+		return true
+	default:
+		return false
+	}
+}
+
 func DetectDependencies(projectPath string) ([]Dependency, error) {
 	var deps []Dependency
 
@@ -35,13 +53,13 @@ func DetectDependencies(projectPath string) ([]Dependency, error) {
 		relPath = filepath.ToSlash(relPath)
 
 		if d.IsDir() {
-			if d.Name() == "node_modules" || d.Name() == ".git" || d.Name() == ".vibeguard" || d.Name() == "vendor" || cfg.IsExcluded(relPath) {
+			if isIgnoredDepDir(d.Name()) || cfg.IsExcluded(relPath) {
 				return filepath.SkipDir
 			}
 			return nil
 		}
 
-		if cfg.IsExcluded(relPath) {
+		if !isManifestFile(d.Name()) || cfg.IsExcluded(relPath) {
 			return nil
 		}
 

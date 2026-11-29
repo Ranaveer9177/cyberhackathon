@@ -2,6 +2,23 @@
 
 All notable changes to the VibeGuard project are documented in this file.
 
+## [v7.2.1] — Hardening Update (Speedup, Pure-Rust Lexer AST, Modularization & CVE Corpus)
+
+### Bug Fixes, Refactoring & Intelligence Expansion
+- **54s Dependency Discovery Bottleneck Fixed** (`internal/dependencies/detector.go`, `internal/dependencies/parser.go`):
+  - Pruned `target/`, `__pycache__/`, `.venv/`, `venv/`, `dist/`, `build/`, `htmlcov/`, and `.pytest_cache/` with `filepath.SkipDir` and filtered by manifest filename *before* calling `os.ReadFile`, cutting offline self-scan duration from **54.41s down to 1.45s** (~37x faster).
+  - Updated `ParseGoMod` to match both single-line `require pkg vX.Y.Z` statements and `require (...)` blocks.
+- **Lexer-Backed Multi-Language AST & SAST Preprocessing** (`scanner/ast/lexer.rs`, `scanner/ast/*/mod.rs`, `scanner/src/sast.rs`, `scanner/src/scanner.rs`):
+  - Replaced fragile regex-only AST parsing across all 7 languages (`python`, `javascript`, `typescript`, `go`, `java`, `ruby`, `php`) with a shared pure-Rust lexer, comment/triple-quoted-docstring preprocessor, string-aware delimiter counter, multi-line signature accumulator, and recursive-descent expression parser (`OnceLock` regex caching throughout).
+  - Applied `preprocess_lines` inside `scanner/src/sast.rs` so `eval(...)` or SQL strings inside docstrings/block comments no longer trigger SAST false positives.
+  - Updated `scanner/src/scanner.rs` to treat Rust `*_tests.rs` and `tests.rs` files as test modules alongside `*_test.rs`.
+  - Fixed `clippy::needless_bool` warning in `scanner/frameworks/fastapi.rs`.
+- **Version Unification & Monolith Modularization** (`internal/config/config.go`, `cmd/vibeguard/`, `internal/scanner/`, `scanner/src/`):
+  - Centralized `AppVersion = "7.2.1"` across CLI, SARIF 2.1.0 (`"6.0.0"` → `"7.2.1"`), HTML reports (`v7.2.0` → `v7.2.1`), Windows Defender alerts, DB engine metadata, and Rust `PipelineMeta` (`env!("CARGO_PKG_VERSION")`).
+  - Split `cmd/vibeguard/main.go` into `main.go`, `cmd_git.go`, `cmd_scan.go`, `cmd_db.go`, and `cmd_bench.go`; split `internal/scanner/runner.go` into `runner.go`, `rules.go`, and `internal_scanner.go`; split `scanner/src/sast.rs` into `sast.rs`, `sast_taint.rs`, and `sast_tests.rs`.
+- **Expanded Offline CVE Seed Corpus** (`internal/database/seed.go`, `.vibeguard/`):
+  - Expanded embedded advisories from `19` to **50 verified CVEs/GHSAs/RUSTSECs across 49 packages** spanning `npm`, `PyPI`, `Go`, and `crates.io`, with dynamic metadata counts.
+
 ## [v7.2.1] — 2026-10-18 (Massive Codebase Performance & Algorithmic Scaling)
 
 ### Algorithmic Performance & Scaling Architecture

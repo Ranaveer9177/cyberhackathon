@@ -14,6 +14,8 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
+
+	"github.com/vibeguard/vibeguard/internal/config"
 )
 
 var (
@@ -152,7 +154,7 @@ func ShowBlockPopup(rep *BlockReport) {
 		return
 	}
 
-	title := "VibeGuard v7.2.0 Security Alert — Execution Blocked"
+	title := "VibeGuard v" + config.AppVersion + " Security Alert — Execution Blocked"
 	body := FormatPopupBody(rep)
 
 	titlePtr, _ := syscall.UTF16PtrFromString(title)

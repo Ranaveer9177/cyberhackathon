@@ -1,9 +1,9 @@
 {
   "metadata": {
     "version": "6.9.0",
-    "updated_at": "2026-09-28T23:52:22.5025501+05:30",
-    "total_vulnerabilities": 19,
-    "total_packages": 18,
+    "updated_at": "2026-11-29T21:51:45.9891699+05:30",
+    "total_vulnerabilities": 50,
+    "total_packages": 49,
     "ecosystems": [
       "Go",
       "PyPI",
@@ -637,6 +637,1029 @@
             {
               "introduced": "0",
               "fixed": "1.8.4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-xvch-5gv4-984h",
+      "package": "minimist",
+      "ecosystem": "npm",
+      "affected_versions": [
+        "\u003c 1.2.6"
+      ],
+      "fixed_versions": [
+        "1.2.6"
+      ],
+      "severity": "CRITICAL",
+      "cwe": [
+        "CWE-1321"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "cvss_score": 9.8,
+      "aliases": [
+        "CVE-2021-44906"
+      ],
+      "summary": "Prototype Pollution in minimist",
+      "description": "minimist before 1.2.6 is vulnerable to prototype pollution via constructor and __proto__ keys.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "1.2.6"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-qqvq-6xgj-jw8g",
+      "package": "node-fetch",
+      "ecosystem": "npm",
+      "affected_versions": [
+        "\u003c 2.6.7"
+      ],
+      "fixed_versions": [
+        "2.6.7"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-200"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      "cvss_score": 7.5,
+      "aliases": [
+        "CVE-2022-0235"
+      ],
+      "summary": "Exposure of sensitive information in node-fetch",
+      "description": "node-fetch prior to 2.6.7 forwards secure headers to untrusted third-party domains on redirect.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "2.6.7"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-c2qf-rxjj-qqgw",
+      "package": "semver",
+      "ecosystem": "npm",
+      "affected_versions": [
+        "\u003c 7.5.2"
+      ],
+      "fixed_versions": [
+        "7.5.2"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-1333"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "cvss_score": 7.5,
+      "aliases": [
+        "CVE-2022-25883"
+      ],
+      "summary": "Regular Expression Denial of Service in semver",
+      "description": "semver versions prior to 7.5.2 are vulnerable to ReDoS in new Range parsing.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "7.5.2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-3h5v-q93c-6h6q",
+      "package": "ws",
+      "ecosystem": "npm",
+      "affected_versions": [
+        "\u003c 8.17.1"
+      ],
+      "fixed_versions": [
+        "8.17.1"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-400"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "cvss_score": 7.5,
+      "aliases": [
+        "CVE-2024-37890"
+      ],
+      "summary": "Denial of Service via HTTP header flooding in ws",
+      "description": "ws allows an HTTP request with excessive headers to crash a WebSocket server.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "8.17.1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-6rw7-vpxm-498p",
+      "package": "qs",
+      "ecosystem": "npm",
+      "affected_versions": [
+        "\u003c 6.10.3"
+      ],
+      "fixed_versions": [
+        "6.10.3"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-1321"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "cvss_score": 7.5,
+      "aliases": [
+        "CVE-2022-24999"
+      ],
+      "summary": "Prototype Pollution in qs",
+      "description": "qs before 6.10.3 allows attackers to poison Object.prototype via __proto__ query keys.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "6.10.3"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-f5x3-32g6-836g",
+      "package": "tar",
+      "ecosystem": "npm",
+      "affected_versions": [
+        "\u003c 6.2.1"
+      ],
+      "fixed_versions": [
+        "6.2.1"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-22"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:H/A:H",
+      "cvss_score": 8.1,
+      "aliases": [
+        "CVE-2024-28863"
+      ],
+      "summary": "Path traversal and symlink DoS in node-tar",
+      "description": "node-tar prior to 6.2.1 can create arbitrary symlinks or exhaust memory via nested paths.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "6.2.1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-72xf-g2v4-qvf3",
+      "package": "tough-cookie",
+      "ecosystem": "npm",
+      "affected_versions": [
+        "\u003c 4.1.3"
+      ],
+      "fixed_versions": [
+        "4.1.3"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-1321"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+      "cvss_score": 9.1,
+      "aliases": [
+        "CVE-2023-26136"
+      ],
+      "summary": "Prototype Pollution in tough-cookie",
+      "description": "tough-cookie prior to 4.1.3 fails to initialize internal CookieJar store with null prototype.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "4.1.3"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-jchw-25xp-jwwc",
+      "package": "follow-redirects",
+      "ecosystem": "npm",
+      "affected_versions": [
+        "\u003c 1.15.6"
+      ],
+      "fixed_versions": [
+        "1.15.6"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-601"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:H/I:L/A:N",
+      "cvss_score": 7.4,
+      "aliases": [
+        "CVE-2024-28849"
+      ],
+      "summary": "Proxy-Authorization header leak in follow-redirects",
+      "description": "follow-redirects prior to 1.15.6 drops only Authorization and not Proxy-Authorization across hosts.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "1.15.6"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-f23m-r3pf-42rh",
+      "package": "handlebars",
+      "ecosystem": "npm",
+      "affected_versions": [
+        "\u003c 4.7.7"
+      ],
+      "fixed_versions": [
+        "4.7.7"
+      ],
+      "severity": "CRITICAL",
+      "cwe": [
+        "CWE-1321"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "cvss_score": 9.8,
+      "aliases": [
+        "CVE-2021-23369"
+      ],
+      "summary": "Remote code execution via prototype pollution in handlebars",
+      "description": "handlebars prior to 4.7.7 allows RCE through crafted templates abusing Object.prototype.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "4.7.7"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-h5c8-rqwp-cp95",
+      "package": "Jinja2",
+      "ecosystem": "PyPI",
+      "affected_versions": [
+        "\u003c 3.1.4"
+      ],
+      "fixed_versions": [
+        "3.1.4"
+      ],
+      "severity": "MEDIUM",
+      "cwe": [
+        "CWE-79"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N",
+      "cvss_score": 6.1,
+      "aliases": [
+        "CVE-2024-34064"
+      ],
+      "summary": "XSS via xmlattr filter in Jinja2",
+      "description": "Jinja2 xmlattr filter accepted keys containing spaces allowing HTML attribute injection.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "3.1.4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-2g68-c3qc-8985",
+      "package": "Werkzeug",
+      "ecosystem": "PyPI",
+      "affected_versions": [
+        "\u003c 3.0.3"
+      ],
+      "fixed_versions": [
+        "3.0.3"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-94"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:H/A:H",
+      "cvss_score": 7.5,
+      "aliases": [
+        "CVE-2024-34069"
+      ],
+      "summary": "Debugger RCE bypass in Werkzeug",
+      "description": "Werkzeug interactive debugger allowed remote code execution when combined with crafted Host headers.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "3.0.3"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-5h86-8mv2-jq9f",
+      "package": "aiohttp",
+      "ecosystem": "PyPI",
+      "affected_versions": [
+        "\u003c 3.9.4"
+      ],
+      "fixed_versions": [
+        "3.9.4"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-79"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "cvss_score": 6.1,
+      "aliases": [
+        "CVE-2024-27306"
+      ],
+      "summary": "XSS on directory index pages in aiohttp",
+      "description": "aiohttp static file index rendering failed to escape HTML filenames properly.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "3.9.4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-9354-6w69-g37m",
+      "package": "starlette",
+      "ecosystem": "PyPI",
+      "affected_versions": [
+        "\u003c 0.36.2"
+      ],
+      "fixed_versions": [
+        "0.36.2"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-400"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "cvss_score": 7.5,
+      "aliases": [
+        "CVE-2024-47874"
+      ],
+      "summary": "Multipart form DoS in Starlette",
+      "description": "Starlette suffered unbounded memory allocation on large multipart form parts before 0.36.2.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "0.36.2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-qf9m-vfgh-m389",
+      "package": "fastapi",
+      "ecosystem": "PyPI",
+      "affected_versions": [
+        "\u003c 0.109.1"
+      ],
+      "fixed_versions": [
+        "0.109.1"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-1333"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "cvss_score": 7.5,
+      "aliases": [
+        "CVE-2024-24762"
+      ],
+      "summary": "Content-Type header ReDoS in FastAPI",
+      "description": "FastAPI content-type parsing via python-multipart allowed CPU exhaustion ReDoS.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "0.109.1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-f8q6-mg8x-g3p7",
+      "package": "paramiko",
+      "ecosystem": "PyPI",
+      "affected_versions": [
+        "\u003c 3.4.0"
+      ],
+      "fixed_versions": [
+        "3.4.0"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-287"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N",
+      "cvss_score": 6.8,
+      "aliases": [
+        "CVE-2023-48795"
+      ],
+      "summary": "Terrapin prefix truncation attack in Paramiko",
+      "description": "Paramiko prior to 3.4.0 lacked strict KEX mitigation against SSH prefix truncation.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "3.4.0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-xqr8-7jwr-rhp7",
+      "package": "certifi",
+      "ecosystem": "PyPI",
+      "affected_versions": [
+        "\u003c 2023.7.22"
+      ],
+      "fixed_versions": [
+        "2023.7.22"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-345"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N",
+      "cvss_score": 7.5,
+      "aliases": [
+        "CVE-2023-37920"
+      ],
+      "summary": "Untrusted root certificates included in certifi",
+      "description": "certifi prior to 2023.7.22 included compromised e-Tugra root CA certificates.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "2023.7.22"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-r9hx-vwmv-q579",
+      "package": "setuptools",
+      "ecosystem": "PyPI",
+      "affected_versions": [
+        "\u003c 70.0.0"
+      ],
+      "fixed_versions": [
+        "70.0.0"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-94"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:H/A:H",
+      "cvss_score": 7.5,
+      "aliases": [
+        "CVE-2024-6345"
+      ],
+      "summary": "Remote code execution via package_index download URL in setuptools",
+      "description": "setuptools package_index allowed arbitrary code execution via crafted VCS download URLs.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "70.0.0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-753j-mpmx-qq6g",
+      "package": "tornado",
+      "ecosystem": "PyPI",
+      "affected_versions": [
+        "\u003c 6.4.1"
+      ],
+      "fixed_versions": [
+        "6.4.1"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-113"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+      "cvss_score": 7.5,
+      "aliases": [
+        "CVE-2024-52804"
+      ],
+      "summary": "Cookie parsing DoS and HTTP header injection in Tornado",
+      "description": "Tornado prior to 6.4.1 had quadratic cookie parsing CPU exhaustion and header issues.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "6.4.1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-f76m-r85c-f7p4",
+      "package": "numpy",
+      "ecosystem": "PyPI",
+      "affected_versions": [
+        "\u003c 1.22.0"
+      ],
+      "fixed_versions": [
+        "1.22.0"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-119"
+      ],
+      "cvss": "CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "cvss_score": 7.8,
+      "aliases": [
+        "CVE-2021-41495"
+      ],
+      "summary": "Buffer overflow and null pointer dereference in NumPy",
+      "description": "NumPy prior to 1.22.0 had memory safety flaws in array dimension handling.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "1.22.0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-6v2p-p543-phr9",
+      "package": "github.com/gin-gonic/gin",
+      "ecosystem": "Go",
+      "affected_versions": [
+        "\u003c 1.9.1"
+      ],
+      "fixed_versions": [
+        "1.9.1"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-22"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      "cvss_score": 7.5,
+      "aliases": [
+        "CVE-2023-29401"
+      ],
+      "summary": "FileName Trust / Header Parsing issue in Gin",
+      "description": "Gin before 1.9.1 trusted X-Forwarded-Prefix or unvalidated filenames in Context.FileAttachment.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "1.9.1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-w295-82g4-926m",
+      "package": "github.com/dgrijalva/jwt-go",
+      "ecosystem": "Go",
+      "affected_versions": [
+        "\u003c 4.0.0"
+      ],
+      "fixed_versions": [
+        "4.0.0"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-347"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      "cvss_score": 7.5,
+      "aliases": [
+        "CVE-2020-26160"
+      ],
+      "summary": "Audience validation bypass in jwt-go",
+      "description": "jwt-go allowed audience claim bypass when MapClaims aud field was a slice of strings.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "4.0.0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-jfvp-7x6p-h2pv",
+      "package": "github.com/gorilla/websocket",
+      "ecosystem": "Go",
+      "affected_versions": [
+        "\u003c 1.4.1"
+      ],
+      "fixed_versions": [
+        "1.4.1"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-400"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "cvss_score": 7.5,
+      "aliases": [
+        "CVE-2020-27813"
+      ],
+      "summary": "Integer overflow panic on crafted WebSocket frames",
+      "description": "gorilla/websocket prior to 1.4.1 panicked on oversized WebSocket control frame lengths.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "1.4.1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-r53h-jv2g-vpx6",
+      "package": "gopkg.in/yaml.v2",
+      "ecosystem": "Go",
+      "affected_versions": [
+        "\u003c 2.4.0"
+      ],
+      "fixed_versions": [
+        "2.4.0"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-400"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "cvss_score": 7.5,
+      "aliases": [
+        "CVE-2022-28948"
+      ],
+      "summary": "Unbounded memory / DoS during YAML unmarshaling",
+      "description": "gopkg.in/yaml.v2 prior to 2.4.0 panicked or hung on malformed alias maps.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "2.4.0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-2464-8j7c-4cjm",
+      "package": "golang.org/x/image",
+      "ecosystem": "Go",
+      "affected_versions": [
+        "\u003c 0.18.0"
+      ],
+      "fixed_versions": [
+        "0.18.0"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-125"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "cvss_score": 7.5,
+      "aliases": [
+        "CVE-2023-45288"
+      ],
+      "summary": "Denial of Service in golang.org/x/image TIFF decoder",
+      "description": "Crafted TIFF images triggered excessive memory allocation in golang.org/x/image before 0.18.0.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "0.18.0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "RUSTSEC-2022-0013",
+      "package": "regex",
+      "ecosystem": "crates.io",
+      "affected_versions": [
+        "\u003c 1.5.5"
+      ],
+      "fixed_versions": [
+        "1.5.5"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-1333"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "cvss_score": 7.5,
+      "aliases": [
+        "CVE-2022-24713"
+      ],
+      "summary": "Arbitrary regex compilation DoS in regex crate",
+      "description": "regex prior to 1.5.5 allowed pathological repetitions in compiled patterns causing CPU/RAM exhaustion.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "1.5.5"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "RUSTSEC-2023-0052",
+      "package": "hyper",
+      "ecosystem": "crates.io",
+      "affected_versions": [
+        "\u003c 0.14.27"
+      ],
+      "fixed_versions": [
+        "0.14.27"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-444"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+      "cvss_score": 7.5,
+      "aliases": [
+        "CVE-2023-26964"
+      ],
+      "summary": "HTTP/1.1 request smuggling in hyper",
+      "description": "hyper before 0.14.27 misparsed malformed Transfer-Encoding / Content-Length headers.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "0.14.27"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "RUSTSEC-2024-0357",
+      "package": "openssl",
+      "ecosystem": "crates.io",
+      "affected_versions": [
+        "\u003c 0.10.66"
+      ],
+      "fixed_versions": [
+        "0.10.66"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-416"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "cvss_score": 8.1,
+      "aliases": [
+        "CVE-2024-5535"
+      ],
+      "summary": "Use-after-free in rust-openssl bindings",
+      "description": "openssl crate versions before 0.10.66 had memory safety issues around SSL_select_next_proto.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "0.10.66"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "RUSTSEC-2020-0159",
+      "package": "chrono",
+      "ecosystem": "crates.io",
+      "affected_versions": [
+        "\u003c 0.4.20"
+      ],
+      "fixed_versions": [
+        "0.4.20"
+      ],
+      "severity": "MEDIUM",
+      "cwe": [
+        "CWE-362"
+      ],
+      "cvss": "CVSS:3.1/AV:L/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "cvss_score": 5.9,
+      "aliases": [
+        "CVE-2020-26235"
+      ],
+      "summary": "Segfault in chrono::Local::now on multithreaded targets",
+      "description": "chrono prior to 0.4.20 invoked unsafe localtime_r unsafely concurrently with env mutations.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "0.4.20"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "RUSTSEC-2024-0003",
+      "package": "h2",
+      "ecosystem": "crates.io",
+      "affected_versions": [
+        "\u003c 0.3.26"
+      ],
+      "fixed_versions": [
+        "0.3.26"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-400"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "cvss_score": 7.5,
+      "aliases": [
+        "CVE-2024-28182"
+      ],
+      "summary": "HTTP/2 CONTINUATION flood DoS in h2",
+      "description": "h2 prior to 0.3.26 failed to bound HTTP/2 header continuation frames enabling DoS.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "0.3.26"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "RUSTSEC-2021-0003",
+      "package": "smallvec",
+      "ecosystem": "crates.io",
+      "affected_versions": [
+        "\u003c 1.6.1"
+      ],
+      "fixed_versions": [
+        "1.6.1"
+      ],
+      "severity": "HIGH",
+      "cwe": [
+        "CWE-120"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "cvss_score": 8.1,
+      "aliases": [
+        "CVE-2021-25900"
+      ],
+      "summary": "Heap buffer overflow in SmallVec::insert_many",
+      "description": "smallvec prior to 1.6.1 wrote past buffer bounds when insert_many received oversized iterators.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "1.6.1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "RUSTSEC-2023-0001",
+      "package": "git2",
+      "ecosystem": "crates.io",
+      "affected_versions": [
+        "\u003c 0.16.1"
+      ],
+      "fixed_versions": [
+        "0.16.1"
+      ],
+      "severity": "CRITICAL",
+      "cwe": [
+        "CWE-787"
+      ],
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "cvss_score": 9.8,
+      "aliases": [
+        "CVE-2023-22742"
+      ],
+      "summary": "SSH server key verification and heap overflow in libgit2 / git2",
+      "description": "git2 before 0.16.1 wrapped vulnerable libgit2 SSH certificate checks and parser bounds.",
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0",
+              "fixed": "0.16.1"
             }
           ]
         }

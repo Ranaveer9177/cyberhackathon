@@ -264,5 +264,3 @@ func TestHandleDatabaseCommand(t *testing.T) {
 	// 6. Usage with no args
 	handleDatabaseCommand([]string{})
 }
-
-

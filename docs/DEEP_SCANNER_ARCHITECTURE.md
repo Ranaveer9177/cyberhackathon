@@ -121,29 +121,33 @@ Findings are classified by evidence completeness to minimize false alarms:
 
 ---
 
-## 3. Directory Layout in `scanner/src/`
+## 3. Directory Layout in `scanner/`
 
 ```text
-scanner/src/
-├── main.rs                   # Entry point and orchestrator
-├── types.rs                  # Core data types (Finding, Severity, Category, etc.)
-├── rules.rs                  # Rule definitions and CWE mappings
-├── scanner.rs                # Multi-threaded file walker & classifier
-├── secrets.rs                # High-entropy & regex secret analyzer
-├── docker.rs                 # Dockerfile & Docker Compose validator
-├── config.rs                 # Repository & app config scanner
-├── git.rs                    # Git security & exclusion scanner
-├── sast.rs                   # First-pass lexical taint & pattern matching
+scanner/
+├── src/
+│   ├── main.rs               # Entry point and orchestrator
+│   ├── types.rs              # Core data types (Finding, Severity, Category, etc.)
+│   ├── rules.rs              # Rule definitions and CWE mappings
+│   ├── scanner.rs            # Multi-threaded file walker & classifier (skips *_test.rs, *_tests.rs, tests.rs)
+│   ├── secrets.rs            # High-entropy & regex secret analyzer
+│   ├── docker.rs             # Dockerfile & Docker Compose validator
+│   ├── config.rs             # Repository & app config scanner
+│   ├── git.rs                # Git security & exclusion scanner
+│   ├── sast.rs               # Lexer-preprocessed SAST rule evaluator & webhook checks
+│   ├── sast_taint.rs         # Intra-procedural function scope & taint context builder
+│   └── sast_tests.rs         # SAST & docstring/block-comment suppression unit tests
+├── ast/                      # Lexer & multi-language AST parsers
+│   ├── lexer.rs              # Shared tokenizer, comment/docstring preprocessor & recursive-descent expr parser
+│   └── {python,javascript,typescript,go,java,ruby,php}/mod.rs
 ├── semantic/                 # Project-wide semantic modeling
 │   ├── mod.rs                # ProjectModel, SymbolTable, CallGraph
 │   ├── symbol.rs             # Cross-file symbol resolution
 │   └── types.rs              # Semantic function & type structures
 ├── taint/                    # Vulnerability-specific taint engine
 │   ├── mod.rs                # TaintKind, TaintStep, TaintFlow
-│   └── sanitizer.rs          # Sink-specific sanitizer rules
-├── frameworks/               # Framework entrypoint models
-│   └── mod.rs                # Flask, FastAPI, Django, Express models
+│   └── sanitizers.rs         # Sink-specific sanitizer rules
+├── frameworks/               # Framework entrypoint models (Flask, FastAPI, Django, Express, Gin, NestJS, Spring)
+├── pipeline/                 # 20-stage pipeline orchestrator & metadata
 └── analysis/                 # Verification & confidence evaluation
-    ├── mod.rs                # Finding verification engine
-    └── constant.rs           # Constant propagation and literal folding
 ```

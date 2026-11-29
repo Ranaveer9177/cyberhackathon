@@ -4,12 +4,14 @@ This document compiles the foundational, production-grade source code implementa
 
 ---
 
+> **Note (Modularization Update):** The monolithic files captured as historical snippets below (`cmd/vibeguard/main.go`, `internal/scanner/runner.go`, and `scanner/src/sast.rs`) have since been decomposed into focused modules (`cmd_git.go`, `cmd_scan.go`, `cmd_db.go`, `cmd_bench.go`; `internal/scanner/rules.go`, `internal/scanner/internal_scanner.go`; `scanner/src/sast_taint.rs`, `scanner/src/sast_tests.rs`) alongside the shared pure-Rust AST lexer (`scanner/ast/lexer.rs`).
+
 ## 📑 Table of Contents
 
 1. [Architectural Overview](#1-architectural-overview)
 2. [Go Orchestration & CLI Engine](#2-go-orchestration--cli-engine)
-   - [2.1 Main Entry Point & Git Hook Gatekeeper (`cmd/vibeguard/main.go`)](#21-main-entry-point--git-hook-gatekeeper-cmdvibeguardmaingo)
-   - [2.2 Scanner Process Bridge & Binary Discovery (`internal/scanner/runner.go`)](#22-scanner-process-bridge--binary-discovery-internalscannerrunnergo)
+   - [2.1 Main Entry Point & Subcommands (`cmd/vibeguard/main.go`, `cmd_*.go`)](#21-main-entry-point--git-hook-gatekeeper-cmdvibeguardmaingo)
+   - [2.2 Scanner Bridge, Rules & Fallback (`internal/scanner/runner.go`, `rules.go`, `internal_scanner.go`)](#22-scanner-process-bridge--binary-discovery-internalscannerrunnergo)
    - [2.3 Mathematical Risk Scoring Engine (`internal/risk/scorer.go`)](#23-mathematical-risk-scoring-engine-internalriskscorergo)
    - [2.4 Autonomous Deployment Gate (`internal/gate/gate.go`)](#24-autonomous-deployment-gate-internalgategatego)
    - [2.5 Asynchronous OSV Intelligence & Worker Pool (`internal/osv/client.go`)](#25-asynchronous-osv-intelligence--worker-pool-internalosvclientgo)
@@ -18,9 +20,9 @@ This document compiles the foundational, production-grade source code implementa
 3. [Rust Bare-Metal Scanner Engine](#3-rust-bare-metal-scanner-engine)
    - [3.1 Main Scanner Pipeline & Orchestration (`scanner/src/main.rs`)](#31-main-scanner-pipeline--orchestration-scannersrcmainrs)
    - [3.2 Secret Detection & Shannon Entropy Engine (`scanner/src/secrets.rs`)](#32-secret-detection--shannon-entropy-engine-scannersrcsecretsrs)
-   - [3.3 Static Application Security Testing (`scanner/src/sast.rs`)](#33-static-application-security-testing-scannersrcsastrs)
+   - [3.3 Static Application Security Testing (`scanner/src/sast.rs`, `sast_taint.rs`, `sast_tests.rs`)](#33-static-application-security-testing-scannersrcsastrs)
    - [3.4 Deep Interprocedural Taint Propagator (`scanner/taint/propagator.rs`)](#34-deep-interprocedural-taint-propagator-scannertaintpropagatorrs)
-   - [3.5 Multi-Language AST Python Visitor (`scanner/ast/python/mod.rs`)](#35-multi-language-ast-python-visitor-scannerastpythonmodrs)
+   - [3.5 Lexer & Multi-Language AST (`scanner/ast/lexer.rs`, `scanner/ast/python/mod.rs`)](#35-multi-language-ast-python-visitor-scannerastpythonmodrs)
 4. [Windows Portability & Automation Scripts](#4-windows-portability--automation-scripts)
    - [4.1 Global Setup & PATH Configurator (`scripts/windows/setup.bat`)](#41-global-setup--path-configurator-scriptswindowssetupbat)
    - [4.2 Dual-Compiler Developer Build Engine (`scripts/windows/build.bat`)](#42-dual-compiler-developer-build-engine-scriptswindowsbuildbat)

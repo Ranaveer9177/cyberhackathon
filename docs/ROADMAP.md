@@ -59,6 +59,12 @@
   - Two-tier global/local OSV vulnerability caching (`%LOCALAPPDATA%\VibeGuard\cache\osv` + `.vibeguard/cache/osv`) with clamped 5s timeouts, delivering sub-second scans (0.65s).
   - Empirical scale verification across 5,000 files (5.719s) and 10,000 files (15.191s) with zero leaks or timeouts.
   - Live progress file feedback in CLI.
+  - **Architecture, Lexer AST & Speedup Hardening**:
+    - Pruned `target/`, `.venv/`, and build artifacts in `DetectDependencies` (`internal/dependencies/detector.go`) before file reads, reducing offline self-scan runtime from 54.41s to **1.45s**.
+    - Pure-Rust lexer, comment/triple-quoted docstring preprocessor, and recursive-descent expression parser (`scanner/ast/lexer.rs`) across Python, JS/TS, Go, Java, Ruby, and PHP, plus docstring/block-comment preprocessing in `scanner/src/sast.rs`.
+    - Unified `config.AppVersion` (`"7.2.1"`) across CLI, SARIF 2.1.0, HTML reports, Windows alerts, database metadata, and Rust `PipelineMeta`.
+    - Modularized monolithic `cmd/vibeguard/main.go`, `internal/scanner/runner.go`, and `scanner/src/sast.rs`.
+    - Expanded offline `security.db` seed corpus from 19 to **50 verified advisories across 49 packages** (npm, PyPI, Go, crates.io).
 
 ---
 

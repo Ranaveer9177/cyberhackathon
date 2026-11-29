@@ -9,25 +9,31 @@
 /vibeguard-scanner
 /vibeguard-scanner.exe
 
-# Build directories
+# Build directories & dependencies
 target/
 scanner/target/
 bin/
 dist/
 build/
+__pycache__/
+.venv/
+venv/
+node_modules/
 
 # Go build artifacts
 *.test
 *.prof
 
-# Generated scan outputs
+# Generated scan outputs & caches
 reports/
 **/reports/
-
-# Cache directories
+*.sarif
 .vibeguard/cache/
+**/.vibeguard/cache/
 internal/**/.vibeguard/
 cmd/**/.vibeguard/
+scanner/.vibeguard/
+tests/**/.vibeguard/
 
 # Log files and temporary artifacts
 *.log

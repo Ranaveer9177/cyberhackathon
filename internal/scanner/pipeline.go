@@ -4,15 +4,15 @@ package scanner
 // produced by the Rust scanner's pipeline post-processor.
 // It is deserialized from the `pipeline_meta` field of the JSON ScanResult.
 type PipelineMeta struct {
-	EngineVersion      string              `json:"engine_version"`
-	StagesExecuted     []string            `json:"stages_executed"`
-	RawFindingCount    int                 `json:"raw_finding_count"`
-	DeduplicatedCount  int                 `json:"deduplicated_count"`
-	SuppressedCount    int                 `json:"suppressed_count"`
-	CorrelationChains  []CorrelationChain  `json:"correlation_chains"`
+	EngineVersion       string              `json:"engine_version"`
+	StagesExecuted      []string            `json:"stages_executed"`
+	RawFindingCount     int                 `json:"raw_finding_count"`
+	DeduplicatedCount   int                 `json:"deduplicated_count"`
+	SuppressedCount     int                 `json:"suppressed_count"`
+	CorrelationChains   []CorrelationChain  `json:"correlation_chains"`
 	ConfidenceBreakdown ConfidenceBreakdown `json:"confidence_breakdown"`
-	AnalysisScope      AnalysisScopeStats  `json:"analysis_scope"`
-	OfflineCapable     bool                `json:"offline_capable"`
+	AnalysisScope       AnalysisScopeStats  `json:"analysis_scope"`
+	OfflineCapable      bool                `json:"offline_capable"`
 }
 
 // CorrelationChain groups related findings that share the same underlying vulnerability.

@@ -1,10 +1,52 @@
 #![allow(dead_code)]
 
+use crate::ast::lexer::{parse_expr_ast, preprocess_lines, LexLang};
 use crate::ast::types::{
-    AssignmentNode, ClassNode, ConstantKind, ExprNode, FileNode, FunctionNode, ImportNode,
-    ReturnNode, StmtNode,
+    AssignmentNode, ClassNode, ExprNode, FileNode, FunctionNode, ImportNode, ReturnNode, StmtNode,
 };
 use regex::Regex;
+use std::sync::OnceLock;
+
+fn def_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(
+            r#"^\s*def\s+(?P<name>[a-zA-Z_0-9.!?]+)(?:\s*\((?P<params>[^)]*)\)|\s+(?P<bare_params>[a-zA-Z0-9_, ]+))?"#,
+        )
+        .unwrap()
+    })
+}
+
+fn class_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r#"^\s*class\s+(?P<name>[a-zA-Z0-9_:]+)(?:\s*<\s*(?P<base>[a-zA-Z0-9_:]+))?"#)
+            .unwrap()
+    })
+}
+
+fn require_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r#"^\s*(?:require|require_relative|load)\s*\(?['"](?P<mod>[^'"]+)['"]\)?"#)
+            .unwrap()
+    })
+}
+
+fn assign_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(
+            r#"^\s*(?P<target>[$@a-zA-Z_][a-zA-Z0-9_]*(?:\[[^\]]+\])?)\s*=\s*(?P<val>[^=].*)$"#,
+        )
+        .unwrap()
+    })
+}
+
+fn return_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r#"^\s*return(?:\s+(?P<val>.*))?$"#).unwrap())
+}
 
 pub fn parse_ruby(file_path: &str, content: &str) -> FileNode {
     let mut file_node = FileNode {
@@ -13,22 +55,8 @@ pub fn parse_ruby(file_path: &str, content: &str) -> FileNode {
         ..Default::default()
     };
 
-    let lines: Vec<&str> = content.lines().collect();
+    let lines = preprocess_lines(content, LexLang::Ruby);
     let num_lines = lines.len();
-
-    let def_re = Regex::new(
-        r#"^\s*def\s+(?P<name>[a-zA-Z_0-9.!?]+)(?:\s*\((?P<params>[^)]*)\)|\s+(?P<bare_params>[a-zA-Z0-9_, ]+))?"#,
-    ).unwrap();
-    let class_re =
-        Regex::new(r#"^\s*class\s+(?P<name>[a-zA-Z0-9_:]+)(?:\s*<\s*(?P<base>[a-zA-Z0-9_:]+))?"#)
-            .unwrap();
-    let require_re =
-        Regex::new(r#"^\s*(?:require|require_relative|load)\s+['"](?P<mod>[^'"]+)['"]"#).unwrap();
-    let assign_re = Regex::new(
-        r#"^\s*(?P<target>[$@a-zA-Z_][a-zA-Z0-9_]*(?:\[[^\]]+\])?)\s*=\s*(?P<val>[^#]+)"#,
-    )
-    .unwrap();
-    let return_re = Regex::new(r#"^\s*return(?:\s+(?P<val>.*))?$"#).unwrap();
 
     let mut current_class: Option<(ClassNode, usize)> = None;
     let mut block_depth = 0;
@@ -37,12 +65,11 @@ pub fn parse_ruby(file_path: &str, content: &str) -> FileNode {
         let trimmed = line.trim();
         let line_num = idx + 1;
 
-        if trimmed.is_empty() || trimmed.starts_with('#') {
+        if trimmed.is_empty() {
             continue;
         }
 
-        // Imports / Requires
-        if let Some(caps) = require_re.captures(trimmed) {
+        if let Some(caps) = require_re().captures(trimmed) {
             let m = caps.name("mod").map_or("", |s| s.as_str()).to_string();
             file_node.imports.push(ImportNode {
                 module: m.clone(),
@@ -53,8 +80,7 @@ pub fn parse_ruby(file_path: &str, content: &str) -> FileNode {
             continue;
         }
 
-        // Classes
-        if let Some(caps) = class_re.captures(trimmed) {
+        if let Some(caps) = class_re().captures(trimmed) {
             let name = caps.name("name").map_or("", |s| s.as_str()).to_string();
             let base = caps
                 .name("base")
@@ -75,8 +101,7 @@ pub fn parse_ruby(file_path: &str, content: &str) -> FileNode {
             continue;
         }
 
-        // Functions
-        if let Some(caps) = def_re.captures(trimmed) {
+        if let Some(caps) = def_re().captures(trimmed) {
             let name = caps.name("name").map_or("", |s| s.as_str()).to_string();
             let mut params = Vec::new();
             if let Some(p) = caps.name("params").or_else(|| caps.name("bare_params")) {
@@ -103,7 +128,6 @@ pub fn parse_ruby(file_path: &str, content: &str) -> FileNode {
             continue;
         }
 
-        // Other block openers
         if trimmed.starts_with("module ")
             || trimmed.starts_with("if ")
             || trimmed.starts_with("unless ")
@@ -118,8 +142,7 @@ pub fn parse_ruby(file_path: &str, content: &str) -> FileNode {
             block_depth += 1;
         }
 
-        // Assignments
-        if let Some(caps) = assign_re.captures(trimmed) {
+        if let Some(caps) = assign_re().captures(trimmed) {
             let target = caps.name("target").map_or("", |s| s.as_str()).trim();
             let val = caps.name("val").map_or("", |s| s.as_str()).trim();
 
@@ -130,29 +153,19 @@ pub fn parse_ruby(file_path: &str, content: &str) -> FileNode {
                         name: target.to_string(),
                         line: line_num,
                     },
-                    value: ExprNode::Constant {
-                        kind: ConstantKind::String(val.to_string()),
-                        raw: val.to_string(),
-                        line: line_num,
-                    },
+                    value: parse_expr_ast(val, line_num, LexLang::Ruby),
                     line: line_num,
                 }));
-        }
-
-        // Returns
-        if let Some(caps) = return_re.captures(trimmed) {
-            let val = caps.name("val").map(|s| s.as_str().trim().to_string());
+        } else if let Some(caps) = return_re().captures(trimmed) {
+            let val = caps.name("val").map(|s| s.as_str().trim());
             file_node.statements.push(StmtNode::Return(ReturnNode {
-                value: val.map(|v| ExprNode::Constant {
-                    kind: ConstantKind::String(v.clone()),
-                    raw: v,
-                    line: line_num,
-                }),
+                value: val
+                    .filter(|v| !v.is_empty())
+                    .map(|v| parse_expr_ast(v, line_num, LexLang::Ruby)),
                 line: line_num,
             }));
         }
 
-        // Block closers
         if trimmed == "end" || trimmed.starts_with("end ") {
             if let Some((mut cls, start_depth)) = current_class.take() {
                 if block_depth == start_depth {
