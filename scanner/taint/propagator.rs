@@ -451,6 +451,15 @@ impl<'a> DeepTaintPropagator<'a> {
             ExprNode::Call { callee, args, line } => {
                 let callee_str = callee.to_source_string();
 
+                if callee_str == "yaml.load"
+                    && args.iter().any(|a| {
+                        let s = a.to_source_string();
+                        s.contains("SafeLoader") || s.contains("CSafeLoader")
+                    })
+                {
+                    return;
+                }
+
                 // 1. Check if callee is a known vulnerability sink
                 if let Some((sink_kind, _)) = SinkModel::classify_sink(&callee_str) {
                     if callee_str == "exec.Command" || callee_str == "exec.CommandContext" {

@@ -118,12 +118,12 @@ echo [OK] Go CLI built successfully: %ROOT%vibeguard.exe
 if not exist "%LOCALAPPDATA%\VibeGuard" mkdir "%LOCALAPPDATA%\VibeGuard" >nul 2>&1
 if not exist "%LOCALAPPDATA%\VibeGuard\bin" mkdir "%LOCALAPPDATA%\VibeGuard\bin" >nul 2>&1
 
-copy /Y "%ROOT%vibeguard.exe" "%LOCALAPPDATA%\VibeGuard\vibeguard.exe" >nul 2>&1
-copy /Y "%ROOT%vibeguard.exe" "%LOCALAPPDATA%\VibeGuard\bin\vibeguard.exe" >nul 2>&1
-copy /Y "%ROOT%vibeguard-scanner.exe" "%LOCALAPPDATA%\VibeGuard\scanner.exe" >nul 2>&1
-copy /Y "%ROOT%vibeguard-scanner.exe" "%LOCALAPPDATA%\VibeGuard\vibeguard-scanner.exe" >nul 2>&1
-copy /Y "%ROOT%vibeguard-scanner.exe" "%LOCALAPPDATA%\VibeGuard\bin\scanner.exe" >nul 2>&1
-copy /Y "%ROOT%vibeguard-scanner.exe" "%LOCALAPPDATA%\VibeGuard\bin\vibeguard-scanner.exe" >nul 2>&1
+copy /Y "%ROOT%vibeguard.exe" "%LOCALAPPDATA%\VibeGuard\vibeguard.exe" >nul || echo [WARN] Failed updating %LOCALAPPDATA%\VibeGuard\vibeguard.exe
+copy /Y "%ROOT%vibeguard.exe" "%LOCALAPPDATA%\VibeGuard\bin\vibeguard.exe" >nul || echo [WARN] Failed updating %LOCALAPPDATA%\VibeGuard\bin\vibeguard.exe
+copy /Y "%ROOT%vibeguard-scanner.exe" "%LOCALAPPDATA%\VibeGuard\scanner.exe" >nul || echo [WARN] Failed updating %LOCALAPPDATA%\VibeGuard\scanner.exe
+copy /Y "%ROOT%vibeguard-scanner.exe" "%LOCALAPPDATA%\VibeGuard\vibeguard-scanner.exe" >nul || echo [WARN] Failed updating %LOCALAPPDATA%\VibeGuard\vibeguard-scanner.exe
+copy /Y "%ROOT%vibeguard-scanner.exe" "%LOCALAPPDATA%\VibeGuard\bin\scanner.exe" >nul || echo [WARN] Failed updating %LOCALAPPDATA%\VibeGuard\bin\scanner.exe
+copy /Y "%ROOT%vibeguard-scanner.exe" "%LOCALAPPDATA%\VibeGuard\bin\vibeguard-scanner.exe" >nul || echo [WARN] Failed updating %LOCALAPPDATA%\VibeGuard\bin\vibeguard-scanner.exe
 if exist "%ROOT%rules" (
     if not exist "%LOCALAPPDATA%\VibeGuard\rules" mkdir "%LOCALAPPDATA%\VibeGuard\rules" >nul 2>&1
     xcopy /E /I /Y /Q "%ROOT%rules" "%LOCALAPPDATA%\VibeGuard\rules" >nul 2>&1

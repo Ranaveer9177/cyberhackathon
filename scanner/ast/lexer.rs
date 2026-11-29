@@ -738,6 +738,7 @@ impl<'a> ExprParser<'a> {
                 TokenKind::Op(o) if matches!(o.as_str(), "==" | "!=" | "<" | ">" | "<=" | ">=") => {
                     o.clone()
                 }
+                TokenKind::Ident(o) if self.lang == LexLang::Python && o == "in" => o.clone(),
                 _ => break,
             };
             self.advance();
@@ -1011,6 +1012,32 @@ impl<'a> ExprParser<'a> {
                 let rhs = self.parse_postfix();
                 ExprNode::Unknown {
                     raw: format!("{}{}", op_s, rhs.to_source_string()),
+                    line: self.line,
+                }
+            }
+            TokenKind::LBrace => {
+                let start = self.peek().map_or(0, |t| t.start);
+                self.advance();
+                let mut depth = 1usize;
+                let mut end = start + 1;
+                while let Some(t) = self.peek() {
+                    end = t.end;
+                    match t.kind {
+                        TokenKind::LBrace => depth += 1,
+                        TokenKind::RBrace => {
+                            depth -= 1;
+                            if depth == 0 {
+                                self.advance();
+                                break;
+                            }
+                        }
+                        _ => {}
+                    }
+                    self.advance();
+                }
+                let raw_slice = self.raw.get(start..end).unwrap_or("{}").trim().to_string();
+                ExprNode::Unknown {
+                    raw: raw_slice,
                     line: self.line,
                 }
             }

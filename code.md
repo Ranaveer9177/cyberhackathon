@@ -4,7 +4,7 @@ This document compiles the foundational, production-grade source code implementa
 
 ---
 
-> **Note (Modularization Update):** The monolithic files captured as historical snippets below (`cmd/vibeguard/main.go`, `internal/scanner/runner.go`, and `scanner/src/sast.rs`) have since been decomposed into focused modules (`cmd_git.go`, `cmd_scan.go`, `cmd_db.go`, `cmd_bench.go`; `internal/scanner/rules.go`, `internal/scanner/internal_scanner.go`; `scanner/src/sast_taint.rs`, `scanner/src/sast_tests.rs`) alongside the shared pure-Rust AST lexer (`scanner/ast/lexer.rs`).
+> **Note (Modularization Update):** The monolithic files captured as historical snippets below (`cmd/vibeguard/main.go`, `internal/scanner/runner.go`, and `scanner/src/sast.rs`) have since been decomposed into focused modules (`cmd_git.go`, `cmd_scan.go`, `cmd_db.go`, `cmd_bench.go`; `internal/scanner/rules.go`, `internal/scanner/internal_scanner.go`, `internal/scanner/golden_parity_test.go`; `scanner/src/sast_taint.rs`, `scanner/src/sast_tests.rs`, `scanner/pipeline/mod.rs`, `scanner/rules/ssrf/mod.rs`) alongside the shared pure-Rust AST lexer (`scanner/ast/lexer.rs`).
 
 ## 📑 Table of Contents
 

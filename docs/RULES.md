@@ -63,12 +63,12 @@ All detected credentials have their sensitive values masked in all outputs (term
 | `VG-SAST-001` | Potential SQL Injection | `CWE-89` | Dynamic query construction via Python f-strings, `%` formatting, `.format()`, string concatenation, Go `fmt.Sprintf`, or template literals with untrusted data-flow tracking | `HIGH` | **BLOCKS** |
 | `VG-SAST-002` | Potential OS Command Injection | `CWE-78` | Untrusted command execution via system/exec functions (`subprocess`, `os.system`, `exec.Command`, `child_process`) | `HIGH` | **BLOCKS** |
 | `VG-SAST-003` | Dangerous Eval Function | `CWE-95` | Dynamic code evaluation (`eval()`, `Function()`, `exec()`) | `HIGH` | **BLOCKS** |
-| `VG-SAST-004` | Potential TLS Misconfiguration | `CWE-295` | Disabled certificate verification (`InsecureSkipVerify: true`, `verify=False`, `rejectUnauthorized: false`) | `HIGH` | **BLOCKS** |
+| `VG-SAST-004` | Potential TLS Misconfiguration | `CWE-295` | Disabled certificate verification (`InsecureSkipVerify: true`, `verify=False`, `rejectUnauthorized: false`; safe `InsecureSkipVerify: false` excluded) | `HIGH` | **BLOCKS** |
 | `VG-SAST-005` | Weak Cryptography | `CWE-327` | Deprecated hashing or cipher algorithms (`MD5`, `SHA1`, `DES`, `RC4`, `Math.random()`) | `MEDIUM` | Advisory |
 | `VG-SAST-006` | Potential Insecure HTTP Connection | `CWE-319` | Unencrypted plaintext HTTP URL in production code (loopback and schemas excluded) | `MEDIUM` | Advisory |
 | `VG-SAST-007` | Hardcoded Credentials | `CWE-798` | Embedded passwords in source code declarations | `HIGH` | **BLOCKS** |
 | `VG-SAST-008` | Shell Execution with Untrusted Input | `CWE-78` | Subprocess invocation with `shell=True` or `shell=1` enabling arbitrary shell escalation | `HIGH` | **BLOCKS** |
-| `VG-SAST-009` | Insecure Deserialization | `CWE-502` | Unsafe object deserialization (`pickle.loads`, `yaml.unsafe_load`, `marshal.loads` without `SafeLoader`) | `CRITICAL` / `HIGH` | **BLOCKS** |
+| `VG-SAST-009` | Insecure Deserialization | `CWE-502` | Unsafe object deserialization call sites (`pickle.loads()`, `yaml.unsafe_load()`, `marshal.loads()`, `yaml.load()` without single/multi-line `SafeLoader`/`CSafeLoader`) | `CRITICAL` / `HIGH` | **BLOCKS** |
 
 ### 2.1 Scope-Aware Function-Level Taint Tracking (`Source → Var → Arg → Param → Local → Sink`)
 
@@ -167,4 +167,13 @@ To prevent real vulnerabilities from being unintentionally hidden by broad exclu
 2. **`--include-tests`**: Temporarily removes test directory exclusions, allowing security audits of test suites.
 3. **`--include-docs`**: Temporarily removes markdown/doc file exclusions to audit documentation for leaked production credentials.
 4. **`--show-excluded`**: Displays detailed counts and alerts regarding excluded paths in the terminal scan report.
+
+### 6.3 Inline Suppressions (`vibeguard-ignore`)
+
+Developers can suppress intentional edge cases directly in source or configuration files across both the Rust engine and Go fallback scanner by placing a comment on the **same line** or the **immediately preceding line**:
+
+- **Suppress any rule on the line:** `# vibeguard-ignore` or `// vibeguard-ignore`
+- **Suppress specific rule IDs only:** `# vibeguard-ignore VG-SAST-004` or `// vibeguard-ignore VG-SAST-003, VG-SEC-001`
+
+Targeted rules match `id`, `rule_id`, and `detector_ids` case-insensitively — unrelated findings on the same line remain active.
 

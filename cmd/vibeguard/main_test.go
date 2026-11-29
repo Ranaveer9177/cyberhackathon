@@ -264,3 +264,16 @@ func TestHandleDatabaseCommand(t *testing.T) {
 	// 6. Usage with no args
 	handleDatabaseCommand([]string{})
 }
+
+func TestScanPushedCommitDiffSecrets(t *testing.T) {
+	safeDiff := "diff --git a/docs/ex.py b/docs/ex.py\n+aws = \"AKIAIOSFODNN7EXAMPLE\"\n"
+	if got := scanPushedCommitDiffSecrets(safeDiff, nil, 0); len(got) != 0 {
+		t.Fatalf("expected official AWS placeholder key to be exempted in diff scan, got %+v", got)
+	}
+
+	realKey := "AKIA" + "9876543210ZYXWVU"
+	vulnDiff := "diff --git a/app.py b/app.py\n+aws = \"" + realKey + "\"\n"
+	if got := scanPushedCommitDiffSecrets(vulnDiff, nil, 0); len(got) != 1 || got[0].Severity != "CRITICAL" {
+		t.Fatalf("expected real AWS key in diff scan to trigger CRITICAL finding, got %+v", got)
+	}
+}

@@ -212,6 +212,21 @@ fn test_rule_sast_009_insecure_deserialization() {
     );
     assert!(!f_yaml_loader.iter().any(|f| f.id == "VG-SAST-009"));
 
+    // Multi-line SafeLoader and string literal comparison must not trigger VG-SAST-009
+    let f_yaml_multiline_safe = scan_source_code(
+        "api.py",
+        "yaml.load(\n    data,\n    Loader=yaml.SafeLoader,\n)\n",
+        &mut counter,
+    );
+    assert!(!f_yaml_multiline_safe.iter().any(|f| f.id == "VG-SAST-009"));
+
+    let f_yaml_cmp = scan_source_code(
+        "propagator.rs",
+        "if callee == \"yaml.load\" {\n}\n",
+        &mut counter,
+    );
+    assert!(!f_yaml_cmp.iter().any(|f| f.id == "VG-SAST-009"));
+
     // Unsafe yaml loader -> HIGH
     let f_yaml_unsafe = scan_source_code("api.py", "yaml.unsafe_load(data)\n", &mut counter);
     assert!(f_yaml_unsafe
@@ -249,5 +264,34 @@ function safe(x) { return x + 1; }
         js_findings.is_empty(),
         "expected no findings in block comment, got {:?}",
         js_findings
+    );
+}
+
+#[test]
+fn test_insecureskipverify_false_and_multiline_shlex_quote_not_flagged() {
+    let mut counter = 0;
+    let go_tls = "tlsCfg := &tls.Config{\n\tInsecureSkipVerify: false,\n}\n";
+    let go_findings = scan_source_code("safe.go", go_tls, &mut counter);
+    assert!(
+        !go_findings.iter().any(|f| f.id == "VG-SAST-004"),
+        "expected InsecureSkipVerify: false not to trigger VG-SAST-004, got {:?}",
+        go_findings
+    );
+
+    let py_cmd = r#"
+raw = request.args.get("host")
+safe_host = shlex.quote(raw)
+out = subprocess.run(
+    ["ping", "-c", "1", safe_host],
+    check=False,
+)
+"#;
+    let py_findings = scan_source_code("cmd_safe.py", py_cmd, &mut counter);
+    assert!(
+        !py_findings
+            .iter()
+            .any(|f| f.id == "VG-SAST-002" || f.id == "VG-CMD-LIST"),
+        "expected multiline shlex.quote subprocess list not to flag, got {:?}",
+        py_findings
     );
 }

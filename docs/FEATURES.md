@@ -58,12 +58,12 @@
   - `VG-SAST-001`: Potential SQL Injection (Python f-strings `f"SELECT ... {param}"`, dynamic formatting, concatenation).
   - `VG-SAST-002`: Potential OS Command Injection (`subprocess`, `os.system`, `exec.Command`).
   - `VG-SAST-003`: Dangerous Dynamic Code Evaluation (`eval()`, `Function()`, `exec()`).
-  - `VG-SAST-004`: Potential TLS Misconfiguration (`InsecureSkipVerify: true`, `verify=False`).
+  - `VG-SAST-004`: Potential TLS Misconfiguration (`InsecureSkipVerify: true`, `verify=False`, `rejectUnauthorized: false`; explicitly safe `InsecureSkipVerify: false` excluded).
   - `VG-SAST-005`: Weak Cryptography (`MD5`, `SHA1`, `DES`, `RC4`, `Math.random()`).
   - `VG-SAST-006`: Potential Insecure HTTP Connection (loopback and schema definitions excluded).
   - `VG-SAST-007`: Hardcoded Credentials in source code.
   - `VG-SAST-008`: Shell Execution with Untrusted Input (`subprocess.*(..., shell=True)`).
-  - `VG-SAST-009`: Insecure Deserialization (`pickle.loads()`, `yaml.unsafe_load()`, `marshal.loads()` without `SafeLoader`).
+  - `VG-SAST-009`: Insecure Deserialization (call-site invocations of `pickle.loads()`, `yaml.unsafe_load()`, `marshal.loads()`, or `yaml.load()` without single/multi-line `SafeLoader`/`CSafeLoader`).
 - Supports: `.go`, `.js`, `.ts`, `.py`, `.java`, `.rs`, `.rb`, `.php`, `.c`, `.cpp`, `.cs`.
 
 ### 2.3 Authentication & API Security
@@ -257,8 +257,10 @@
 - **Native `.gitignore` Parsing**: Both Rust and Go scanner engines parse the repository's `.gitignore` file and skip all ignored paths.
 - **Documentation Safety**: Excludes documentation extensions (`.md`, `.markdown`, `.rst`, `.txt`, `.adoc`, `.html`) from generic password and token assignment rules. Real high-entropy credentials (AWS, GitHub tokens, RSA private keys) remain active across all file types.
 - **PowerShell & Environment Filter**: Filters parameter declarations and variable prompts (`Read-Host`, `param(`, `[string]`, `[securestring]`, `os.environ`, `os.getenv`, `process.env`, `$env:`).
-- **Placeholder Passwords**: Ignores common dummy/placeholder values (`"admin"`, `"password"`, `"changeme"`, `"your_password"`, `""`) and variable references (`="$...`, `="${...`, `="%"`, `:'$...`).
+- **Placeholder Passwords & AWS Examples**: Ignores common dummy/placeholder values (`"admin"`, `"password"`, `"changeme"`, `"your_password"`, `""`, `AKIAIOSFODNN7EXAMPLE`) and variable references (`="$...`, `="${...`, `="%"`, `:'$...`).
 - **Insecure HTTP Refinement**: Ignores `localhost`, `127.0.0.1`, `0.0.0.0`, `::1`, schemas (`w3.org`, `schemas.`, `json-schema.org`, `apache.org`, `example.com`), and dynamic template strings (`http://${...`, `http://{...`).
+- **SSRF Constructor & Allowlist Precision**: Restricts SSRF checks to actual HTTP request-sending sinks (`axios.get`, `requests.*`, `fetch`), excluding constructors (`axios.create`, `requests.Session`, `httpx.Client`) and `ALLOWED_HOSTS` membership checks (`if target in ALLOWED_HOSTS:`).
+- **Unified Inline Suppressions (`vibeguard-ignore`)**: Supports bare (`# vibeguard-ignore`, `// vibeguard-ignore`), previous-line, and targeted rule-ID (`VG-...`) suppressions cleanly across both Rust and Go engines.
 
 ### 7.8 Clean Grouped Terminal Report Architecture
 - **Eliminated Repetitive Dumps**: Deprecated 250+ lines of duplicate raw advisory dumps in terminal mode.

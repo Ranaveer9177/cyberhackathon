@@ -117,5 +117,5 @@ To prevent untrusted repositories from spoofing the security scanner (Section 19
 - [x] `scripts\windows\build.bat` checks Go and Rust and reports `link.exe` availability with clear guidance.
 - [x] `build.bat` executes Go build from repository root, not `scanner\`.
 - [x] Prebuilt release mode requires no compilers.
-- [x] `run_test.bat` passes all 6 validation checks.
+- [x] `run_test.bat` passes all 7 validation checks.
 - [x] All 8 existing CLI commands remain fully functional.

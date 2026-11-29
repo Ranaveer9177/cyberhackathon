@@ -176,6 +176,7 @@ fn main() {
     let mut files_skipped_count = binary_skipped;
     let mut scan_warnings = Vec::new();
     let mut parsed_ast_files: Vec<(String, ast::types::FileNode)> = Vec::new();
+    let mut suppressions = std::collections::HashMap::new();
 
     for (idx, file_path) in files.iter().enumerate() {
         if emit_progress {
@@ -238,6 +239,8 @@ fn main() {
             }
             continue;
         }
+
+        pipeline::collect_ignore_directives(file_path, &content, &mut suppressions);
 
         if enable_secrets {
             let mut findings = secrets::scan_secrets(file_path, &content, &mut finding_counter);
@@ -340,7 +343,9 @@ fn main() {
     let raw_count = all_findings.len();
     let all_findings = findings::canonicalize_and_deduplicate(all_findings);
     let dedup_count = all_findings.len();
-    let suppressed = raw_count.saturating_sub(dedup_count);
+    let (all_findings, inline_suppressed) =
+        pipeline::filter_inline_suppressions(all_findings, &suppressions);
+    let suppressed = raw_count.saturating_sub(dedup_count) + inline_suppressed;
 
     // ── v7.0: Pipeline post-processor (confidence, correlation, scope stats) ──
     let (all_findings, pipeline_meta) =

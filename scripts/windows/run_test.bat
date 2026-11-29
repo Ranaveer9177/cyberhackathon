@@ -59,12 +59,16 @@ set "TEST_PROJ=%ROOT%..\test-fixtures\test-project"
 if not exist "%TEST_PROJ%" (
     set "TEST_PROJ=%TEMP%\vibeguard-test\test-project"
 )
-if not exist "%TEST_PROJ%" (
+dir /b /a:-d "%TEST_PROJ%" 2>nul | findstr /r "." >nul
+if errorlevel 1 (
     mkdir "%TEMP%\vibeguard-test\test-project" >nul 2>&1
-    set "P_PRE=pass"
-    set "P_SUF=word"
-    set "P_VAL=mock_test_token_123"
-    call echo %%P_PRE%%%%P_SUF%%=%%P_VAL%% > "%TEMP%\vibeguard-test\test-project\credentials.txt"
+    (
+        echo from flask import request
+        echo import subprocess
+        echo def run^(^):
+        echo     cmd = request.args.get^('cmd'^)
+        echo     return subprocess.run^(cmd, shell=True^)
+    ) > "%TEMP%\vibeguard-test\test-project\app.py"
     set "TEST_PROJ=%TEMP%\vibeguard-test\test-project"
 )
 :: Run scan quietly to test detection logic

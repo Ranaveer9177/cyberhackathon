@@ -18,6 +18,10 @@ All notable changes to the VibeGuard project are documented in this file.
   - Split `cmd/vibeguard/main.go` into `main.go`, `cmd_git.go`, `cmd_scan.go`, `cmd_db.go`, and `cmd_bench.go`; split `internal/scanner/runner.go` into `runner.go`, `rules.go`, and `internal_scanner.go`; split `scanner/src/sast.rs` into `sast.rs`, `sast_taint.rs`, and `sast_tests.rs`.
 - **Expanded Offline CVE Seed Corpus** (`internal/database/seed.go`, `.vibeguard/`):
   - Expanded embedded advisories from `19` to **50 verified CVEs/GHSAs/RUSTSECs across 49 packages** spanning `npm`, `PyPI`, `Go`, and `crates.io`, with dynamic metadata counts.
+- **Precision False-Positive Fixes, Inline Suppressions & Go-vs-Rust Golden Parity** (`scanner/`, `internal/scanner/`):
+  - Restricted SSRF HTTP sink matching (`scanner/rules/ssrf/mod.rs`) to actual request methods (`axios.get`, `axios.post`, etc.) instead of `axios.create` / `requests.Session` / `httpx.Client` constructors, and handled `{...}` object literals cleanly in `scanner/ast/lexer.rs`.
+  - Fixed `VG-SAST-004` regex (`\bverify\s*=\s*False`) in both Rust and Go so `InsecureSkipVerify: false` never false-positives, restricted `VG-SAST-009` to call sites (`\s*\(`) with single/multi-line `SafeLoader`/`CSafeLoader` exclusion (`sast.rs`, `propagator.rs`, `internal_scanner.go`), added Python `in` binary operator support (`if target in ALLOWED_HOSTS:`), multi-line `subprocess.run([...])` joining, and `AKIAIOSFODNN7EXAMPLE` AWS placeholder exemption across Rust, Go fallback, and pushed-commit diff secret scanning (`cmd/vibeguard/cmd_scan.go`).
+  - Added unified inline suppression support (`# vibeguard-ignore [VG-...]`, `// vibeguard-ignore`) in both Rust (`scanner/pipeline/mod.rs`) and Go fallback (`internal/scanner/internal_scanner.go`), Go-vs-Rust Golden Safe & Vulnerable Parity tests (`internal/scanner/golden_parity_test.go`), and resilient Stage 7 temporary fixtures (`scripts/windows/ultimate_test.ps1`, `scripts/windows/run_test.bat`).
 
 ## [v7.2.1] — 2026-10-18 (Massive Codebase Performance & Algorithmic Scaling)
 

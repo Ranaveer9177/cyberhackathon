@@ -400,8 +400,11 @@ pub fn scan_secrets(file_path: &str, content: &str, finding_counter: &mut usize)
                 || rule.id == "VG-SEC-005"
             {
                 if let Some(caps) = rule.pattern.captures(line) {
-                    *finding_counter += 1;
                     let matched = caps.get(0).map_or("", |m| m.as_str());
+                    if rule.id == "VG-SEC-001" && matched == "AKIAIOSFODNN7EXAMPLE" {
+                        continue;
+                    }
+                    *finding_counter += 1;
                     let evidence = if matched.len() > 8 {
                         format!("{}****", &matched[..8])
                     } else {

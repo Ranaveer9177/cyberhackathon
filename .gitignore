@@ -8,6 +8,8 @@
 /vibeguard.exe
 /vibeguard-scanner
 /vibeguard-scanner.exe
+/scanner/scanner
+/scanner/vibeguard-scanner
 
 # Build directories & dependencies
 target/
@@ -20,9 +22,11 @@ __pycache__/
 venv/
 node_modules/
 
-# Go build artifacts
+# Go build & coverage artifacts
 *.test
 *.prof
+coverage.out
+*.coverage
 
 # Generated scan outputs & caches
 reports/
@@ -38,6 +42,10 @@ tests/**/.vibeguard/
 # Log files and temporary artifacts
 *.log
 *.tmp
+*.bak
+*~
+tmp/
+temp/
 .system_generated/
 scratch/
 

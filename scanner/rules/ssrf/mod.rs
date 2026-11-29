@@ -112,18 +112,8 @@ impl<'a> SsrfRuleEngine<'a> {
         if let ExprNode::Call { callee, args, .. } = expr {
             let callee_str = callee.to_source_string();
 
-            // Detect HTTP client sinks
-            let is_http_client = callee_str.starts_with("requests.")
-                || callee_str.starts_with("urllib.request.")
-                || callee_str.starts_with("httpx.")
-                || callee_str == "fetch"
-                || callee_str.starts_with("axios.")
-                || callee_str == "http.Get"
-                || callee_str == "http.Post"
-                || callee_str == "http.NewRequest"
-                || callee_str.contains("HttpClient.send")
-                || callee_str.contains("RestTemplate.")
-                || callee_str.contains("WebClient.");
+            // Detect actual HTTP request sinks (exclude client factories like axios.create, requests.Session, httpx.Client)
+            let is_http_client = is_http_client_sink(&callee_str);
 
             if is_http_client {
                 if let Some(url_arg) = args.first() {
@@ -202,5 +192,70 @@ impl<'a> SsrfRuleEngine<'a> {
                 self.inspect_expr(a, line, is_guarded, finding_counter, findings);
             }
         }
+    }
+}
+
+fn is_http_client_sink(callee_str: &str) -> bool {
+    const AXIOS_METHODS: [&str; 9] = [
+        "axios",
+        "axios.get",
+        "axios.post",
+        "axios.put",
+        "axios.patch",
+        "axios.delete",
+        "axios.head",
+        "axios.options",
+        "axios.request",
+    ];
+    const PY_METHODS: [&str; 8] = [
+        "get", "post", "put", "patch", "delete", "head", "options", "request",
+    ];
+
+    if AXIOS_METHODS.contains(&callee_str) || callee_str == "fetch" {
+        return true;
+    }
+    if let Some(m) = callee_str.strip_prefix("requests.") {
+        return PY_METHODS.contains(&m);
+    }
+    if let Some(m) = callee_str.strip_prefix("httpx.") {
+        return PY_METHODS.contains(&m);
+    }
+    if callee_str == "urllib.request.urlopen" {
+        return true;
+    }
+    callee_str == "http.Get"
+        || callee_str == "http.Post"
+        || callee_str == "http.NewRequest"
+        || callee_str.contains("HttpClient.send")
+        || callee_str.contains("RestTemplate.")
+        || callee_str.contains("WebClient.")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ast::parse_file;
+
+    #[test]
+    fn test_ssrf_ignores_axios_create_and_detects_axios_get() {
+        let safe_js = "const api = axios.create({\n  baseURL: API_BASE,\n});\n";
+        let safe_ast = parse_file("api.js", safe_js).expect("parse safe js");
+        let consts = ConstantEnvironment::new();
+        let types = TypeEnvironment::new();
+        let engine = SsrfRuleEngine::new(&safe_ast, &types, &consts);
+        let mut counter = 0;
+        let safe_findings = engine.analyze(&mut counter);
+        assert!(
+            safe_findings.is_empty(),
+            "expected axios.create not to trigger SSRF, got {:?}",
+            safe_findings
+        );
+
+        let vuln_js = "axios.get(userUrl);\n";
+        let vuln_ast = parse_file("proxy.js", vuln_js).expect("parse vuln js");
+        let engine_v = SsrfRuleEngine::new(&vuln_ast, &types, &consts);
+        let vuln_findings = engine_v.analyze(&mut counter);
+        assert_eq!(vuln_findings.len(), 1);
+        assert_eq!(vuln_findings[0].rule_id.as_deref(), Some("VG-SSRF-001"));
     }
 }

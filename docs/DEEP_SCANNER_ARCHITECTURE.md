@@ -90,9 +90,9 @@ Untrusted input is not treated as a single monolithic category. Flows are tracke
 - **`SQL Taint`**: Sources reach SQL query formatters / execution sinks without parameterization or numeric cast.
 - **`Command Taint`**: Sources reach process execution (`os.system`, `subprocess`, `exec`) without shell argument quoting or when `shell=True` is supplied.
 - **`Path Taint`**: Sources reach filesystem operations (`open`, `readFile`) without path canonicalization / sandbox containment.
-- **`SSRF Taint`**: Sources reach HTTP request dispatchers (`requests.get`, `fetch`, `axios`) without URL allowlist verification.
+- **`SSRF Taint`**: Sources reach HTTP request dispatchers (`requests.*`, `fetch`, `axios.get`/`post`, `http.Get`/`NewRequest`) without URL allowlist verification (`ALLOWED_HOSTS`, `in` membership checks), excluding client constructors (`axios.create`, `requests.Session`, `httpx.Client`).
 - **`XSS Taint`**: Sources reach template or HTML response rendering without contextual encoding.
-- **`Deserialization Taint`**: Sources reach dynamic object deserializers (`pickle.loads`, `yaml.unsafe_load`).
+- **`Deserialization Taint`**: Sources reach dynamic object deserializers (`pickle.loads`, `yaml.unsafe_load`, `yaml.load` without `SafeLoader`/`CSafeLoader`).
 
 ### 2.3 Framework-Aware Modeling (`scanner/src/frameworks/`)
 Recognizes framework-native HTTP entrypoints and sources:
@@ -139,15 +139,18 @@ scanner/
 │   └── sast_tests.rs         # SAST & docstring/block-comment suppression unit tests
 ├── ast/                      # Lexer & multi-language AST parsers
 │   ├── lexer.rs              # Shared tokenizer, comment/docstring preprocessor & recursive-descent expr parser
+│   ├── tests.rs              # Cross-language lexer, object-literal & Python `in` unit tests
 │   └── {python,javascript,typescript,go,java,ruby,php}/mod.rs
+├── rules/                    # Semantic rules (e.g. rules/ssrf/mod.rs HTTP sink & guard checks)
 ├── semantic/                 # Project-wide semantic modeling
 │   ├── mod.rs                # ProjectModel, SymbolTable, CallGraph
 │   ├── symbol.rs             # Cross-file symbol resolution
 │   └── types.rs              # Semantic function & type structures
 ├── taint/                    # Vulnerability-specific taint engine
 │   ├── mod.rs                # TaintKind, TaintStep, TaintFlow
+│   ├── propagator.rs         # Interprocedural propagator (`SafeLoader` & allowlist-aware)
 │   └── sanitizers.rs         # Sink-specific sanitizer rules
 ├── frameworks/               # Framework entrypoint models (Flask, FastAPI, Django, Express, Gin, NestJS, Spring)
-├── pipeline/                 # 20-stage pipeline orchestrator & metadata
+├── pipeline/                 # Pipeline post-processor, inline `vibeguard-ignore` suppressions & metadata
 └── analysis/                 # Verification & confidence evaluation
 ```

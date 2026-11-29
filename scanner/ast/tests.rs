@@ -267,3 +267,9 @@ end
         StmtNode::Assignment(a) if matches!(&a.value, ExprNode::BinaryOp { op, .. } if op == "+")
     ));
 }
+
+#[test]
+fn test_ast_js_object_literal_call_does_not_duplicate_prefix() {
+    let expr = crate::ast::javascript::parse_js_expr("axios.create({", 5);
+    assert_eq!(expr.to_source_string(), "axios.create({)");
+}

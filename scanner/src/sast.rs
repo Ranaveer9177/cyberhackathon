@@ -1,4 +1,4 @@
-use crate::ast::lexer::{preprocess_lines, LexLang};
+use crate::ast::lexer::{count_code_delimiters, preprocess_lines, LexLang};
 use crate::rules::{get_sast_rules, rule_cwe};
 use crate::sast_taint::{build_taint_context, contains_var, TaintContext};
 use crate::types::{Category, Finding, Severity};
@@ -220,13 +220,29 @@ pub fn scan_source_code(
                     }
                 }
 
-                // Argument Injection via list-form subprocess (VG-CMD-LIST)
+                // Argument Injection / Shell / Deserialization multi-line call context
+                let call_text_owned = if (rule.id == "VG-CMD-LIST"
+                    || rule.id == "VG-SAST-002"
+                    || rule.id == "VG-SAST-008"
+                    || rule.id == "VG-SAST-009")
+                    && line.contains('(')
+                {
+                    join_multiline_call(&lines, line_idx)
+                } else {
+                    String::new()
+                };
+                let call_line: &str = if call_text_owned.is_empty() {
+                    line
+                } else {
+                    call_text_owned.as_str()
+                };
+
                 if rule.id == "VG-CMD-LIST" {
                     sink_field = Some("Subprocess List Argument Injection".to_string());
 
-                    let has_shell_true = line.contains("shell=True")
-                        || line.contains("shell = True")
-                        || line.contains("shell=1");
+                    let has_shell_true = call_line.contains("shell=True")
+                        || call_line.contains("shell = True")
+                        || call_line.contains("shell=1");
 
                     // If shell=True, this is already VG-SAST-002 (shell injection), skip here
                     if has_shell_true {
@@ -234,15 +250,16 @@ pub fn scan_source_code(
                     }
 
                     // Extract the list contents between [ and ]
-                    let list_start = line.find('[');
-                    let list_end = line.rfind(']');
+                    let list_start = call_line.find('[');
+                    let list_end = call_line.rfind(']');
                     let (is_all_const, has_tainted_arg, has_unsanitized) =
                         if let (Some(ls), Some(le)) = (list_start, list_end) {
                             if le > ls {
-                                let inner = &line[ls + 1..le];
+                                let inner = &call_line[ls + 1..le];
                                 let all_const = inner.split(',').all(|item| {
                                     let it = item.trim();
-                                    (it.starts_with('"') && it.ends_with('"'))
+                                    it.is_empty()
+                                        || (it.starts_with('"') && it.ends_with('"'))
                                         || (it.starts_with('\'') && it.ends_with('\''))
                                         || it.parse::<i64>().is_ok()
                                         || constant_var_table.keys().any(|(c_var, c_scope)| {
@@ -265,6 +282,9 @@ pub fn scan_source_code(
                                     });
                                 let unsanitized = inner.split(',').any(|item| {
                                     let it = item.trim();
+                                    if it.is_empty() {
+                                        return false;
+                                    }
                                     let is_c = (it.starts_with('"') && it.ends_with('"'))
                                         || (it.starts_with('\'') && it.ends_with('\''))
                                         || it.parse::<i64>().is_ok()
@@ -299,7 +319,7 @@ pub fn scan_source_code(
                         confidence = "HIGH".to_string();
                         for ((t_var, t_scope), info) in &tainted_table {
                             if (*t_scope == scope_start || *t_scope == 0)
-                                && contains_var(line, t_var)
+                                && contains_var(call_line, t_var)
                             {
                                 source_field = Some(info.source_expr.clone());
                                 let mut trace = info.data_flow.clone();
@@ -331,11 +351,11 @@ pub fn scan_source_code(
                 if rule.id == "VG-SAST-002" || rule.id == "VG-SAST-008" {
                     sink_field = Some("OS Command Execution".to_string());
 
-                    let has_shell_true = line.contains("shell=True")
-                        || line.contains("shell = True")
-                        || line.contains("shell=1");
+                    let has_shell_true = call_line.contains("shell=True")
+                        || call_line.contains("shell = True")
+                        || call_line.contains("shell=1");
                     let is_list_invocation =
-                        line.contains("[") && line.contains("]") && !has_shell_true;
+                        call_line.contains("[") && call_line.contains("]") && !has_shell_true;
 
                     // If it is a list form without shell=True, always delegate to
                     // VG-CMD-LIST — either clean (constant) or HIGH (tainted arg).
@@ -426,8 +446,10 @@ pub fn scan_source_code(
                     }
 
                     for ((t_var, t_scope), info) in &tainted_table {
-                        if (*t_scope == scope_start || *t_scope == 0) && contains_var(line, t_var) {
-                            if info.sanitized_cmd || line.contains("shlex.quote") {
+                        if (*t_scope == scope_start || *t_scope == 0)
+                            && contains_var(call_line, t_var)
+                        {
+                            if info.sanitized_cmd || call_line.contains("shlex.quote") {
                                 // Sanitized command argument
                                 continue;
                             }
@@ -451,10 +473,10 @@ pub fn scan_source_code(
 
                 // Insecure Deserialization (VG-SAST-009)
                 if rule.id == "VG-SAST-009" {
-                    // Safe yaml loaders
-                    if line.contains("SafeLoader")
-                        || line.contains("yaml.safe_load")
-                        || line.contains("CSafeLoader")
+                    // Safe yaml loaders (including multi-line yaml.load(..., Loader=yaml.SafeLoader))
+                    if call_line.contains("SafeLoader")
+                        || call_line.contains("yaml.safe_load")
+                        || call_line.contains("CSafeLoader")
                     {
                         continue;
                     }
@@ -633,6 +655,23 @@ pub fn scan_source_code(
     }
 
     findings
+}
+
+fn join_multiline_call(lines: &[&str], start_idx: usize) -> String {
+    let mut joined = lines[start_idx].to_string();
+    let (mut paren, _, _) = count_code_delimiters(&joined, LexLang::Python);
+    let mut i = start_idx + 1;
+    while paren > 0 && i < lines.len() && i <= start_idx + 12 {
+        let next = lines[i].trim();
+        if !next.is_empty() {
+            joined.push(' ');
+            joined.push_str(next);
+            let (dp, _, _) = count_code_delimiters(next, LexLang::Python);
+            paren += dp;
+        }
+        i += 1;
+    }
+    joined
 }
 
 #[cfg(test)]

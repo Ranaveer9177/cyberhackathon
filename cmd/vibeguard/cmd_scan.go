@@ -19,6 +19,79 @@ import (
 	"github.com/vibeguard/vibeguard/internal/scanner"
 )
 
+var diffSecretPatterns = []struct {
+	name string
+	re   *regexp.Regexp
+}{
+	{"AWS Access Key in Pushed Commit", regexp.MustCompile(`AKIA[0-9A-Z]{16}`)},
+	{"Generic API Key in Pushed Commit", regexp.MustCompile(`(?i)(api[_-]?key|apikey)\s*[:=]\s*['"][^'"]{8,}`)},
+	{"Private Key in Pushed Commit", regexp.MustCompile(`-----BEGIN (RSA|DSA|EC|OPENSSH)? PRIVATE KEY-----`)},
+	{"Password Assignment in Pushed Commit", regexp.MustCompile(`(?i)password\s*=\s*"[^"]+"`)},
+}
+
+func scanPushedCommitDiffSecrets(pushedCommitDiff string, cfg *config.Config, startID int) []scanner.Finding {
+	if pushedCommitDiff == "" {
+		return nil
+	}
+	var findings []scanner.Finding
+	diffLines := strings.Split(pushedCommitDiff, "\n")
+	var currentFile string
+	for _, dLine := range diffLines {
+		if strings.HasPrefix(dLine, "diff --git a/") {
+			rest := strings.TrimPrefix(dLine, "diff --git a/")
+			if idx := strings.LastIndex(rest, " b/"); idx != -1 {
+				currentFile = rest[:idx]
+			} else {
+				currentFile = rest
+			}
+			currentFile = strings.Trim(currentFile, "\"")
+		}
+		if currentFile != "" && cfg != nil && cfg.IsExcluded(currentFile) {
+			continue
+		}
+		if strings.HasPrefix(dLine, "+") && !strings.HasPrefix(dLine, "+++") {
+			added := dLine[1:]
+			for _, sp := range diffSecretPatterns {
+				targetLine := added
+				if sp.name == "AWS Access Key in Pushed Commit" {
+					// Exempt official AWS documentation placeholder while still catching real keys on the same line.
+					targetLine = strings.ReplaceAll(added, "AKIAIOSFODNN7EXAMPLE", "")
+				}
+				if sp.name == "Password Assignment in Pushed Commit" {
+					ext := strings.ToLower(filepath.Ext(currentFile))
+					if ext == ".md" || ext == ".markdown" || ext == ".rst" || ext == ".txt" || ext == ".html" || ext == ".htm" || ext == ".adoc" {
+						continue
+					}
+					lineLower := strings.ToLower(added)
+					if strings.Contains(lineLower, `"admin"`) || strings.Contains(lineLower, `"password"`) || strings.Contains(lineLower, `""`) || strings.Contains(lineLower, `"..."`) || strings.Contains(lineLower, `read-host`) || strings.Contains(lineLower, `param(`) {
+						continue
+					}
+				}
+				if sp.re.MatchString(targetLine) {
+					masked := strings.TrimSpace(added)
+					if len(masked) > 8 {
+						masked = masked[:8] + "****"
+					}
+					findings = append(findings, scanner.Finding{
+						ID:             fmt.Sprintf("VG-%03d", startID+len(findings)+1),
+						Category:       "secret",
+						Severity:       "CRITICAL",
+						Title:          sp.name,
+						Description:    "Secret detected in the commit being pushed to remote.",
+						File:           currentFile,
+						Line:           0,
+						Evidence:       masked,
+						Recommendation: "Rewrite commit history to remove secret before pushing.",
+						Confidence:     "HIGH",
+					})
+					break
+				}
+			}
+		}
+	}
+	return findings
+}
+
 func runScan(projectPath string, format string, customOutput string, isHook bool) int {
 	return runScanWithRefs(projectPath, format, customOutput, isHook, nil, false)
 }
@@ -266,67 +339,8 @@ func scanSingleTarget(absPath string, root string, cfg *config.Config, format st
 	copy(allFindings, scanResult.Findings)
 
 	// Scan pushed commit diff for secrets that exist in the commit history even if removed from working tree
-	if pushedCommitDiff != "" && cfg.SecretScan {
-		secretPatterns := []struct {
-			name string
-			re   *regexp.Regexp
-		}{
-			{"AWS Access Key in Pushed Commit", regexp.MustCompile(`AKIA[0-9A-Z]{16}`)},
-			{"Generic API Key in Pushed Commit", regexp.MustCompile(`(?i)(api[_-]?key|apikey)\s*[:=]\s*['"][^'"]{8,}`)},
-			{"Private Key in Pushed Commit", regexp.MustCompile(`-----BEGIN (RSA|DSA|EC|OPENSSH)? PRIVATE KEY-----`)},
-			{"Password Assignment in Pushed Commit", regexp.MustCompile(`(?i)password\s*=\s*"[^"]+"`)},
-		}
-
-		diffLines := strings.Split(pushedCommitDiff, "\n")
-		var currentFile string
-		for _, dLine := range diffLines {
-			if strings.HasPrefix(dLine, "diff --git a/") {
-				rest := strings.TrimPrefix(dLine, "diff --git a/")
-				if idx := strings.LastIndex(rest, " b/"); idx != -1 {
-					currentFile = rest[:idx]
-				} else {
-					currentFile = rest
-				}
-				currentFile = strings.Trim(currentFile, "\"")
-			}
-			if currentFile != "" && cfg.IsExcluded(currentFile) {
-				continue
-			}
-			if strings.HasPrefix(dLine, "+") && !strings.HasPrefix(dLine, "+++") {
-				added := dLine[1:]
-				for _, sp := range secretPatterns {
-					if sp.name == "Password Assignment in Pushed Commit" {
-						ext := strings.ToLower(filepath.Ext(currentFile))
-						if ext == ".md" || ext == ".markdown" || ext == ".rst" || ext == ".txt" || ext == ".html" || ext == ".htm" || ext == ".adoc" {
-							continue
-						}
-						lineLower := strings.ToLower(added)
-						if strings.Contains(lineLower, `"admin"`) || strings.Contains(lineLower, `"password"`) || strings.Contains(lineLower, `""`) || strings.Contains(lineLower, `"..."`) || strings.Contains(lineLower, `read-host`) || strings.Contains(lineLower, `param(`) {
-							continue
-						}
-					}
-					if sp.re.MatchString(added) {
-						masked := strings.TrimSpace(added)
-						if len(masked) > 8 {
-							masked = masked[:8] + "****"
-						}
-						allFindings = append(allFindings, scanner.Finding{
-							ID:             fmt.Sprintf("VG-%03d", len(allFindings)+1),
-							Category:       "secret",
-							Severity:       "CRITICAL",
-							Title:          sp.name,
-							Description:    "Secret detected in the commit being pushed to remote.",
-							File:           currentFile,
-							Line:           0,
-							Evidence:       masked,
-							Recommendation: "Rewrite commit history to remove secret before pushing.",
-							Confidence:     "HIGH",
-						})
-						break
-					}
-				}
-			}
-		}
+	if cfg.SecretScan {
+		allFindings = append(allFindings, scanPushedCommitDiffSecrets(pushedCommitDiff, cfg, len(allFindings))...)
 	}
 
 	// Filter findings to only changed files when scan_mode is "changed"

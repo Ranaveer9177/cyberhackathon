@@ -4,9 +4,9 @@
 > *Catch leaked secrets, injection vulnerabilities, risky containers, and vulnerable dependencies locally — before code ever leaves your machine.*
 
 [![Version](https://img.shields.io/badge/version-v7.2.1-blue.svg)](docs/CHANGELOG.md)
-[![Self-Scan](https://img.shields.io/badge/self--scan-100%2F100_PASSED_(1.45s)-brightgreen.svg)](docs/TESTING.md)
+[![Self-Scan](https://img.shields.io/badge/self--scan-100%2F100_PASSED_(0.5s)-brightgreen.svg)](docs/TESTING.md)
 [![Go Tests](https://img.shields.io/badge/go_tests-13_packages_passing-00ADD8.svg)](docs/TESTING.md)
-[![Rust Tests](https://img.shields.io/badge/rust_tests-78_unit_tests_passing-orange.svg)](docs/TESTING.md)
+[![Rust Tests](https://img.shields.io/badge/rust_tests-82_unit_tests_passing-orange.svg)](docs/TESTING.md)
 [![SARIF](https://img.shields.io/badge/SARIF-2.1.0_Compliant-purple.svg)](internal/report/sarif.go)
 [![Platform](https://img.shields.io/badge/platform-Windows_10%2F11-lightgrey.svg)](docs/SETUP.md)
 [![License](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](LICENSE)
@@ -18,7 +18,7 @@
 - **Automatic Git Pre-Push Firewall:** Intercepts `git push` automatically, unpacks the exact commit tree via `git archive`, and blocks pushes fail-closed when critical or high-risk security issues are found.
 - **Dual-Engine Go + Rust Architecture:** Combines a fast native **Rust scanner (`vibeguard-scanner.exe`)** for secrets, SAST, taint tracking, and Docker checks with a **Go CLI orchestrator (`vibeguard.exe`)** for dependency/CVE auditing, Git snapshots, and reporting (plus a pure-Go fallback engine).
 - **Lexer-Backed Multi-Language AST & Taint Engine:** Pure-Rust lexer & recursive-descent expression parser (`scanner/ast/lexer.rs`) across **Python, JavaScript, TypeScript, Go, Java, Ruby, and PHP** — handles multi-line signatures, template literals, triple-quoted docstrings, and block comments cleanly with zero C/`cl.exe` dependencies.
-- **Fast Pruned Scanning (~1.4s Self-Scan):** Skips build/vendor trees (`target/`, `node_modules/`, `.venv/`, `dist/`, `build/`) before reading files and probes unknown files using a 1KB NUL-byte binary check.
+- **Fast Pruned Scanning (~0.5s Offline Self-Scan):** Skips build/vendor trees (`target/`, `node_modules/`, `.venv/`, `dist/`, `build/`) before reading files and probes unknown files using a 1KB NUL-byte binary check.
 - **50 Built-In Offline Advisories + Live Google OSV Cache:** Ships with an offline vulnerability database (`50` advisories across `49` packages in `npm`, `PyPI`, `Go`, and `crates.io`) paired with a 24h TTL local + global OSV cache and Stale-While-Revalidate fallback.
 - **Actionable Reports Everywhere:** Outputs clean terminal tables with masked secret evidence (`AKIA1234****`), interactive HTML with PDF export, JSON, and **SARIF 2.1.0** (`VibeGuard v7.2.1`) for GitHub Code Scanning.
 - **Windows Antivirus Awareness:** Detects Windows Defender / EDR blocks (`Win32` error interception + WMI AV lookup) and surfaces clear unblock steps.
@@ -178,20 +178,22 @@ vibeguard db import path\to\advisories.json
 | `eval("example")` inside Python docstrings (`"""..."""`) or `/* ... */` comments | ✅ **CLEAN** |
 | `if token == "expected":` equality checks | ✅ **CLEAN** |
 | `open(os.path.join(DIR, os.path.basename(filename)))` | ✅ **CLEAN** |
+| `axios.create({ baseURL })`, `requests.Session()`, `httpx.Client()`, `ALLOWED_HOSTS` | ✅ **CLEAN** |
+| `InsecureSkipVerify: false` (explicitly enabled TLS) | ✅ **CLEAN** |
+| `# vibeguard-ignore [VG-...]` inline or previous-line suppression | ✅ **SUPPRESSED** |
 
 ---
 
 ## Verified Test & Performance Metrics
 
-Measured locally after the modularization, lexer AST, and pruning upgrades:
+Measured locally after the modularization, lexer AST, false-positive hardening, and Golden Parity updates:
 
 | Verification Check | Verified Result |
 | :--- | :--- |
-| **Go Test Suite (`go test -count=1 ./...` & `go vet ./...`)** | **All 13 Go packages PASS** |
-| **Rust Engine (`cargo test`, `cargo clippy -- -D warnings`, `cargo fmt --check`)** | **78 / 78 unit tests PASS**, 0 Clippy warnings |
-| **Repository Self-Scan (`vibeguard.exe scan . --offline`)** | **`100/100 PASSED`** in **`1.45s`** (`113` files scanned, `43` excluded) |
-| **Vulnerable Ephemeral Fixture Scan (`--offline`)** | **Exit `1` (`BLOCKED`)**, Score `52/100` (caught SQLi + CVEs, ignored docstring decoy) |
-| **Clean Ephemeral Fixture Scan (`--offline`)** | **Exit `0` (`PASSED`)**, Score `100/100` (ignored docstring `eval` decoy) |
+| **Go Test Suite (`go test -count=1 ./...` & `go vet ./...`)** | **All 13 Go packages PASS** (includes Go-vs-Rust Golden Safe & Vulnerable Parity tests) |
+| **Rust Engine (`cargo test`, `cargo clippy -- -D warnings`, `cargo fmt --check`)** | **82 / 82 unit tests PASS**, 0 Clippy warnings |
+| **Repository Self-Scan (`vibeguard.exe scan . --offline`)** | **`100/100 PASSED`** in `~0.5s` (`113` files scanned, `44` excluded) |
+| **Golden Safe & False-Positive Corpora (`--offline`)** | **Exit `0` (`PASSED`)**, Score `97–100/100` (0 blocking findings) |
 | **FastNote Benchmark Suite** | **100% Recall (80/80)**, **100% Specificity (18/18 safe controls)** |
 
 ---

@@ -91,7 +91,7 @@ VibeGuard operates as a decoupled, multi-language security architecture combinin
   - Masks detected credentials (`sk-demo-****`, `password=********`) to protect secrets in logs.
 - **Fallback Go Scanner Engine (`internal/scanner/runner.go`, `internal/scanner/rules.go`, `internal/scanner/internal_scanner.go`, `internal/scanner/secrets.go`)**:
   - Automatically invoked if the compiled Rust binary is not present in the environment.
-  - Implements 100% equivalent canonical rule definitions (`VG-SAST-*`, `VG-DCK-*`, `VG-AUTH-*`, `VG-WEBHOOK-*`, `VG-SEC-*`), data-flow taint tracking, Docker Compose scanning, cross-file correlation, and confidence scoring.
+  - Implements 100% equivalent canonical rule definitions (`VG-SAST-*`, `VG-DCK-*`, `VG-AUTH-*`, `VG-WEBHOOK-*`, `VG-SEC-*`), data-flow taint tracking, unified inline suppressions (`# vibeguard-ignore` / `// vibeguard-ignore`), multi-line `shlex.quote` / `SafeLoader` checks, Docker Compose scanning, cross-file correlation, and confidence scoring — verified by `internal/scanner/golden_parity_test.go`.
   - Emits real-time progress callbacks (`ScanProgressFunc`) reporting file index, total count, and current file path.
 
 ### 2.3 Dependency Vulnerability Engine (`internal/dependencies/` & `internal/osv/`)
@@ -153,15 +153,15 @@ VibeGuard operates as a decoupled, multi-language security architecture combinin
   cyberhackathon/
   ├── cmd/vibeguard/             # Modular Go CLI (main.go, cmd_scan.go, cmd_git.go, cmd_db.go, cmd_bench.go)
   ├── docs/                      # Canonical technical documentation
-  ├── internal/                  # Modular Go libraries (baseline, osv, gate, git, report, risk, scanner)
+  ├── internal/                  # Modular Go libraries (baseline, osv, gate, git, report, risk, scanner + golden_parity_test.go)
   ├── reports/                   # Security report destinations & specs
-  ├── scanner/                   # Rust scanner engine (src/ + ast/lexer.rs + 7 AST parsers + semantic/ + taint/)
-  ├── scripts/windows/           # Windows batch utilities (build, setup, run_test, hooks)
-  ├── tests/                     # Clean integration test harnesses
+  ├── scanner/                   # Rust scanner engine (src/, ast/lexer.rs, rules/ssrf/, pipeline/, semantic/, taint/)
+  ├── scripts/windows/           # Windows batch/PowerShell utilities (build, setup, run_test, ultimate_test, hooks)
+  ├── .vibeguard/                # Repo policy config, offline security.db & vulnerability metadata
   ├── ultimate_test.bat          # Complete repository test runner
   └── README.md                  # Quickstart and overview
   ```
-- **Global User Installation**: Installs to `%LOCALAPPDATA%\VibeGuard\bin\`, containing `vibeguard.exe`, `scanner.exe`, and `vibeguard-scanner.exe`.
+- **Global User Installation**: Installs to `%LOCALAPPDATA%\VibeGuard\` (and `%LOCALAPPDATA%\VibeGuard\bin\`), containing `vibeguard.exe`, `scanner.exe`, and `vibeguard-scanner.exe`.
 - **Idempotent User PATH Management**: Adds `%LOCALAPPDATA%\VibeGuard\bin` to the Windows User `PATH` registry environment without duplicates or admin rights, enabling `vibeguard` from any terminal session.
 - **Dynamic Self-Locating Engine (`FindScannerExecutable`)**: Prioritizes `os.Executable()` directory and `%LOCALAPPDATA%\VibeGuard` before current working directory, allowing `vibeguard scan <target>` to run from any folder.
 - **Hardened Git Pre-Push Hook**: Hook prioritizes trusted `%LOCALAPPDATA%\VibeGuard\vibeguard.exe` and global PATH over repository-local binaries to prevent rogue executable substitution attacks.

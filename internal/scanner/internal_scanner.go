@@ -30,6 +30,7 @@ func RunInternalScannerWithProgress(projectPath string, progress ScanProgressFun
 	start := time.Now()
 	var findings []Finding
 	counter := 0
+	suppressions := make(map[string]map[int][]string)
 
 	cfg, _ := config.LoadConfig(projectPath)
 	if cfg == nil {
@@ -279,6 +280,7 @@ func RunInternalScannerWithProgress(projectPath string, progress ScanProgressFun
 			continue
 		}
 		content := string(contentBytes)
+		collectGoIgnoreDirectives(relPath, content, suppressions)
 		lines := strings.Split(content, "\n")
 
 		// Dockerfile checks
@@ -698,7 +700,7 @@ func RunInternalScannerWithProgress(projectPath string, progress ScanProgressFun
 				return 0
 			}
 
-			sourceAssignRe := regexp.MustCompile(`(?i)(?:^|[\s;])(?P<var>[a-zA-Z_][a-zA-Z0-9_]*)\s*[:=]\s*(?P<expr>(?:request\.(?:args|form|values|json|get_json|data|files)|req\.(?:query|body|params)|r\.(?:URL\.Query|FormValue))[^;\n]*)`)
+			sourceAssignRe := regexp.MustCompile(`(?i)(?:^|[\s;])(?P<var>[a-zA-Z_][a-zA-Z0-9_]*)\s*[:=]\s*(?P<expr>(?:(?:int|float|str|shlex\.quote)\s*\(\s*)?(?:request\.(?:args|form|values|json|get_json|data|files)|req\.(?:query|body|params)|r\.(?:URL\.Query|FormValue))[^;\n]*)`)
 			assignRe := regexp.MustCompile(`(?i)(?:^|[\s;])(?P<var>[a-zA-Z_][a-zA-Z0-9_]*)\s*[:=]\s*(?P<rhs>[^;\n]+)`)
 
 			// Initial sources and constants
@@ -713,9 +715,13 @@ func RunInternalScannerWithProgress(projectPath string, progress ScanProgressFun
 					expr := strings.TrimSpace(m[2])
 					scopeStart := getScopeStart(lineNum)
 					key := varName + "@" + strconv.Itoa(scopeStart)
+					isSQLSan := strings.HasPrefix(expr, "int(") || strings.HasPrefix(expr, "float(") || strings.HasPrefix(expr, "strconv.Atoi")
+					isCmdSan := strings.HasPrefix(expr, "shlex.quote(") || strings.HasPrefix(expr, "escapeshellarg(") || strings.HasPrefix(expr, "escapeshellcmd(")
 					taintedTable[key] = goTaintData{
-						sourceExpr: expr,
-						sourceLine: lineNum,
+						sourceExpr:   expr,
+						sourceLine:   lineNum,
+						sanitizedCmd: isCmdSan,
+						sanitizedSQL: isSQLSan,
 						dataFlow: []string{
 							fmt.Sprintf("Line %d: %s = %s [SOURCE: Untrusted user input]", lineNum, varName, expr),
 						},
@@ -821,9 +827,15 @@ func RunInternalScannerWithProgress(projectPath string, progress ScanProgressFun
 		}
 
 		// Line-by-line pattern matching
+		inBlockComment := false
+		pyDocQuote := ""
 		for lineIdx, line := range lines {
 			lineNum := lineIdx + 1
 			trimmed := strings.TrimSpace(line)
+
+			if strings.HasPrefix(trimmed, "#[cfg(test)]") {
+				break
+			}
 
 			// Scan credential assignments using context + confidence model
 			if secretScan {
@@ -839,6 +851,34 @@ func RunInternalScannerWithProgress(projectPath string, progress ScanProgressFun
 				strings.HasSuffix(normPath, "internal/scanner/rules.go") ||
 				strings.HasSuffix(normPath, "internal/scanner/internal_scanner.go") ||
 				strings.HasSuffix(normPath, "internal/scanner/dedup.go") {
+				continue
+			}
+
+			// Skip multi-line Python docstrings and /* ... */ block comments for SAST/secret rules
+			if pyDocQuote != "" {
+				if strings.Contains(trimmed, pyDocQuote) && strings.Count(trimmed, pyDocQuote)%2 == 1 {
+					pyDocQuote = ""
+				}
+				continue
+			}
+			if ext == ".py" {
+				if strings.Contains(trimmed, `"""`) && strings.Count(trimmed, `"""`)%2 == 1 {
+					pyDocQuote = `"""`
+					continue
+				}
+				if strings.Contains(trimmed, `'''`) && strings.Count(trimmed, `'''`)%2 == 1 {
+					pyDocQuote = `'''`
+					continue
+				}
+			}
+			if inBlockComment {
+				if strings.Contains(trimmed, "*/") {
+					inBlockComment = false
+				}
+				continue
+			}
+			if strings.HasPrefix(trimmed, "/*") && !strings.Contains(trimmed, "*/") {
+				inBlockComment = true
 				continue
 			}
 
@@ -863,6 +903,9 @@ func RunInternalScannerWithProgress(projectPath string, progress ScanProgressFun
 				}
 
 				if r.pattern.MatchString(line) {
+					if r.id == "VG-SEC-001" && strings.Contains(line, "AKIAIOSFODNN7EXAMPLE") {
+						continue
+					}
 					// False positive filtering for password / credential / token assignments
 					if isGenericAssignment {
 						lineLower := strings.ToLower(line)
@@ -945,13 +988,15 @@ func RunInternalScannerWithProgress(projectPath string, progress ScanProgressFun
 								break
 							}
 						}
+						isSQLSanitized := false
 						for k, td := range taintedTable {
 							parts := strings.Split(k, "@")
 							tVar := parts[0]
 							tScope, _ := strconv.Atoi(parts[1])
 							if (tScope == scopeStart || tScope == 0) && containsVar(line, tVar) {
 								if td.sanitizedSQL {
-									continue
+									isSQLSanitized = true
+									break
 								}
 								confidence = "HIGH"
 								severity = "HIGH"
@@ -963,32 +1008,52 @@ func RunInternalScannerWithProgress(projectPath string, progress ScanProgressFun
 								break
 							}
 						}
+						if isSQLSanitized {
+							continue
+						}
 					}
 
 					if r.id == "VG-SAST-002" || r.id == "VG-SAST-008" {
 						sinkField = "OS Command Execution"
-						hasShellTrue := strings.Contains(line, "shell=True") || strings.Contains(line, "shell = True") || strings.Contains(line, "shell=1")
-						isListInvocation := strings.Contains(line, "[") && strings.Contains(line, "]") && !hasShellTrue && ext == ".py"
+						callLine := line
+						if strings.Contains(line, "(") {
+							callLine = joinMultilineGoCall(lines, lineIdx)
+						}
+						hasShellTrue := strings.Contains(callLine, "shell=True") || strings.Contains(callLine, "shell = True") || strings.Contains(callLine, "shell=1")
+						isListInvocation := strings.Contains(callLine, "[") && strings.Contains(callLine, "]") && !hasShellTrue && ext == ".py"
 						if isListInvocation && r.id == "VG-SAST-002" {
-							openB := strings.Index(line, "[")
-							closeB := strings.LastIndex(line, "]")
+							openB := strings.Index(callLine, "[")
+							closeB := strings.LastIndex(callLine, "]")
 							if openB != -1 && closeB > openB {
-								inner := line[openB+1 : closeB]
+								inner := callLine[openB+1 : closeB]
 								items := strings.Split(inner, ",")
-								allConst := len(items) > 0
+								allSafe := len(items) > 0
 								for _, item := range items {
 									it := strings.TrimSpace(item)
+									if it == "" {
+										continue
+									}
 									isLit := (strings.HasPrefix(it, "\"") && strings.HasSuffix(it, "\"")) ||
 										(strings.HasPrefix(it, "'") && strings.HasSuffix(it, "'")) ||
-										it == "True" || it == "False"
+										it == "True" || it == "False" || strings.Contains(it, "shlex.quote")
 									if !isLit {
+										sanitizedVar := false
+										for k, td := range taintedTable {
+											if td.sanitizedCmd && strings.HasPrefix(k, it+"@") {
+												sanitizedVar = true
+												break
+											}
+										}
+										if sanitizedVar {
+											continue
+										}
 										if _, err := strconv.Atoi(it); err != nil {
-											allConst = false
+											allSafe = false
 											break
 										}
 									}
 								}
-								if allConst {
+								if allSafe {
 									continue
 								}
 							}
@@ -1004,8 +1069,8 @@ func RunInternalScannerWithProgress(projectPath string, progress ScanProgressFun
 							parts := strings.Split(k, "@")
 							tVar := parts[0]
 							tScope, _ := strconv.Atoi(parts[1])
-							if (tScope == scopeStart || tScope == 0) && containsVar(line, tVar) {
-								if td.sanitizedCmd || strings.Contains(line, "shlex.quote") {
+							if (tScope == scopeStart || tScope == 0) && containsVar(callLine, tVar) {
+								if td.sanitizedCmd || strings.Contains(callLine, "shlex.quote") {
 									continue
 								}
 								confidence = "HIGH"
@@ -1021,7 +1086,11 @@ func RunInternalScannerWithProgress(projectPath string, progress ScanProgressFun
 					}
 
 					if r.id == "VG-SAST-009" {
-						if strings.Contains(line, "SafeLoader") || strings.Contains(line, "yaml.safe_load") || strings.Contains(line, "CSafeLoader") {
+						deserCall := line
+						if strings.Contains(line, "(") {
+							deserCall = joinMultilineGoCall(lines, lineIdx)
+						}
+						if strings.Contains(deserCall, "SafeLoader") || strings.Contains(deserCall, "yaml.safe_load") || strings.Contains(deserCall, "CSafeLoader") {
 							continue
 						}
 						sinkField = "Object Deserialization Sink"
@@ -1199,6 +1268,7 @@ func RunInternalScannerWithProgress(projectPath string, progress ScanProgressFun
 	}
 
 	findings = DeduplicateFindings(findings)
+	findings = filterGoInlineSuppressions(findings, suppressions)
 
 	projectName := filepath.Base(projectPath)
 	duration := time.Since(start).Milliseconds()
@@ -1212,4 +1282,106 @@ func RunInternalScannerWithProgress(projectPath string, progress ScanProgressFun
 		ScanTimeMs:    duration,
 		ScanWarnings:  scanWarnings,
 	}, nil
+}
+
+func joinMultilineGoCall(lines []string, startIdx int) string {
+	joined := lines[startIdx]
+	depth := strings.Count(joined, "(") - strings.Count(joined, ")")
+	for i := startIdx + 1; depth > 0 && i < len(lines) && i <= startIdx+12; i++ {
+		next := strings.TrimSpace(lines[i])
+		if next != "" {
+			joined += " " + next
+			depth += strings.Count(next, "(") - strings.Count(next, ")")
+		}
+	}
+	return joined
+}
+
+func collectGoIgnoreDirectives(relPath, content string, suppressions map[string]map[int][]string) {
+	if !strings.Contains(content, "vibeguard-ignore") {
+		return
+	}
+	norm := strings.ToLower(strings.ReplaceAll(relPath, "\\", "/"))
+	m, ok := suppressions[norm]
+	if !ok {
+		m = make(map[int][]string)
+		suppressions[norm] = m
+	}
+	for idx, line := range strings.Split(content, "\n") {
+		pos := strings.Index(line, "vibeguard-ignore")
+		if pos == -1 {
+			continue
+		}
+		rest := strings.TrimSpace(line[pos+len("vibeguard-ignore"):])
+		var targets []string
+		for _, rawTok := range strings.FieldsFunc(rest, func(r rune) bool {
+			return r == ' ' || r == '\t' || r == ',' || r == ';' || r == '*' || r == '/'
+		}) {
+			tok := strings.TrimSpace(rawTok)
+			if tok == "" {
+				continue
+			}
+			if strings.HasPrefix(tok, "--") || strings.EqualFold(tok, "because") {
+				break
+			}
+			up := strings.ToUpper(tok)
+			if strings.HasPrefix(up, "VG-") {
+				targets = append(targets, up)
+			}
+		}
+		m[idx+1] = targets
+	}
+}
+
+func filterGoInlineSuppressions(findings []Finding, suppressions map[string]map[int][]string) []Finding {
+	if len(suppressions) == 0 {
+		return findings
+	}
+	kept := make([]Finding, 0, len(findings))
+	for _, f := range findings {
+		norm := strings.ToLower(strings.ReplaceAll(f.File, "\\", "/"))
+		fileMap, ok := suppressions[norm]
+		if !ok {
+			kept = append(kept, f)
+			continue
+		}
+		suppressed := false
+		for _, ln := range []int{f.Line, f.Line - 1} {
+			if ln <= 0 {
+				continue
+			}
+			targets, exists := fileMap[ln]
+			if !exists {
+				continue
+			}
+			if len(targets) == 0 {
+				suppressed = true
+				break
+			}
+			idUp := strings.ToUpper(f.ID)
+			ruleUp := strings.ToUpper(f.RuleID)
+			for _, t := range targets {
+				if t == idUp || (ruleUp != "" && t == ruleUp) {
+					suppressed = true
+					break
+				}
+				for _, det := range f.DetectorIDs {
+					if t == strings.ToUpper(det) {
+						suppressed = true
+						break
+					}
+				}
+				if suppressed {
+					break
+				}
+			}
+			if suppressed {
+				break
+			}
+		}
+		if !suppressed {
+			kept = append(kept, f)
+		}
+	}
+	return kept
 }

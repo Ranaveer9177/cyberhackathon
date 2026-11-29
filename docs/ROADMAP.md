@@ -65,6 +65,7 @@
     - Unified `config.AppVersion` (`"7.2.1"`) across CLI, SARIF 2.1.0, HTML reports, Windows alerts, database metadata, and Rust `PipelineMeta`.
     - Modularized monolithic `cmd/vibeguard/main.go`, `internal/scanner/runner.go`, and `scanner/src/sast.rs`.
     - Expanded offline `security.db` seed corpus from 19 to **50 verified advisories across 49 packages** (npm, PyPI, Go, crates.io).
+    - Hardened false-positive precision (SSRF request-only sinks, `{...}` object literals & Python `in` operator in lexer, `VG-SAST-004`/`009` SafeLoader & invocation precision, multi-line `shlex.quote`, `AKIAIOSFODNN7EXAMPLE` placeholder exemption), added unified Rust/Go `vibeguard-ignore` inline suppressions, and added Go-vs-Rust Golden Parity tests (`internal/scanner/golden_parity_test.go`).
 
 ---
 

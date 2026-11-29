@@ -541,3 +541,142 @@ pub fn run_pipeline_postprocessor(
 
     (findings, meta)
 }
+
+/// Parses `vibeguard-ignore` directives from a single file's lines.
+/// Only inserts into `suppressions` if `"vibeguard-ignore"` appears in `content`,
+/// keeping overhead zero for files without inline suppressions.
+/// Each directive maps normalized `(file_path -> (1-based line -> list of rule IDs))`;
+/// an empty list means suppress all findings on that line (or next line).
+pub fn collect_ignore_directives(
+    file_path: &str,
+    content: &str,
+    suppressions: &mut HashMap<String, HashMap<usize, Vec<String>>>,
+) {
+    if !content.contains("vibeguard-ignore") {
+        return;
+    }
+    let norm = file_path.replace('\\', "/");
+    let entry = suppressions.entry(norm).or_default();
+    for (idx, line) in content.lines().enumerate() {
+        if let Some(pos) = line.find("vibeguard-ignore") {
+            let rest = line[pos + "vibeguard-ignore".len()..].trim();
+            let mut rules = Vec::new();
+            for raw_tok in rest
+                .split(|c: char| c.is_whitespace() || c == ',' || c == ';' || c == '*' || c == '/')
+            {
+                let tok = raw_tok.trim();
+                if tok.is_empty() {
+                    continue;
+                }
+                if tok.starts_with("--") || tok.eq_ignore_ascii_case("because") {
+                    break;
+                }
+                if tok.to_ascii_uppercase().starts_with("VG-") {
+                    rules.push(tok.to_ascii_uppercase());
+                }
+            }
+            entry.insert(idx + 1, rules);
+        }
+    }
+}
+
+/// Filters out findings suppressed by `vibeguard-ignore` on the finding's line
+/// or immediately preceding line. Returns `(remaining_findings, suppressed_count)`.
+pub fn filter_inline_suppressions(
+    findings: Vec<Finding>,
+    suppressions: &HashMap<String, HashMap<usize, Vec<String>>>,
+) -> (Vec<Finding>, usize) {
+    if suppressions.is_empty() {
+        return (findings, 0);
+    }
+
+    let mut kept = Vec::with_capacity(findings.len());
+    let mut suppressed = 0usize;
+
+    for f in findings {
+        let norm = f.file.replace('\\', "/");
+        let is_suppressed = if let Some(file_map) = suppressions.get(&norm) {
+            let check_line = |ln: usize| -> bool {
+                if let Some(targets) = file_map.get(&ln) {
+                    if targets.is_empty() {
+                        return true;
+                    }
+                    let id_up = f.id.to_ascii_uppercase();
+                    if targets.iter().any(|t| t == &id_up) {
+                        return true;
+                    }
+                    if let Some(ref rid) = f.rule_id {
+                        let rid_up = rid.to_ascii_uppercase();
+                        if targets.iter().any(|t| t == &rid_up) {
+                            return true;
+                        }
+                    }
+                    if let Some(ref dets) = f.detector_ids {
+                        if dets.iter().any(|d| {
+                            let d_up = d.to_ascii_uppercase();
+                            targets.iter().any(|t| t == &d_up)
+                        }) {
+                            return true;
+                        }
+                    }
+                }
+                false
+            };
+            check_line(f.line) || (f.line > 1 && check_line(f.line - 1))
+        } else {
+            false
+        };
+
+        if is_suppressed {
+            suppressed += 1;
+        } else {
+            kept.push(f);
+        }
+    }
+
+    (kept, suppressed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::Category;
+
+    fn sample_finding(id: &str, rule_id: &str, file: &str, line: usize) -> Finding {
+        Finding {
+            id: id.to_string(),
+            rule_id: Some(rule_id.to_string()),
+            category: Category::SourceCode,
+            severity: Severity::HIGH,
+            title: "Test".to_string(),
+            description: "Test".to_string(),
+            file: file.to_string(),
+            line,
+            confidence: "HIGH".to_string(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn test_inline_suppression_bare_targeted_and_previous_line() {
+        let content = "\
+eval(a) # vibeguard-ignore
+# vibeguard-ignore VG-SAST-004
+InsecureSkipVerify: true
+eval(b) // vibeguard-ignore VG-SAST-001
+";
+        let mut map = HashMap::new();
+        collect_ignore_directives("src\\app.py", content, &mut map);
+
+        let input = vec![
+            sample_finding("VG-001", "VG-SAST-003", "src/app.py", 1),
+            sample_finding("VG-002", "VG-SAST-004", "src/app.py", 3),
+            sample_finding("VG-003", "VG-SAST-003", "src/app.py", 4),
+        ];
+
+        let (kept, suppressed) = filter_inline_suppressions(input, &map);
+        assert_eq!(suppressed, 2);
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].line, 4);
+    }
+}

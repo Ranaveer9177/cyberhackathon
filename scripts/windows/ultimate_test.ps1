@@ -10,7 +10,7 @@ $root = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 Set-Location $root
 
 if ($Help) {
-    Write-Host "VibeGuard Ultimate Test v7.2.0"
+    Write-Host "VibeGuard Ultimate Test v7.2.1"
     Write-Host "Usage: ultimate_test.bat [--test-popup]"
     exit 0
 }
@@ -24,7 +24,7 @@ $totalWeightEarned = 0
 $totalWeightMax = 100
 
 Write-Host "========================================"
-Write-Host " VIBEGUARD ULTIMATE TEST v7.2.0"
+Write-Host " VIBEGUARD ULTIMATE TEST v7.2.1"
 Write-Host "========================================"
 Write-Host ""
 Write-Host "Test results:"
@@ -266,6 +266,17 @@ $verCheck = if ($verStr -match 'v\d+\.\d+\.\d+') { "PASS" } else { "FAIL" }
 $testProj = "..\test-fixtures\test-project"
 if (-not (Test-Path $testProj)) {
     $testProj = Join-Path $env:TEMP "vibeguard-test\test-project"
+    # Populate temporary vulnerable fixture if external test-fixtures dir is missing or empty
+    if (-not (Test-Path $testProj) -or @(Get-ChildItem -Path $testProj -File -Recurse -ErrorAction SilentlyContinue).Count -eq 0) {
+        New-Item -ItemType Directory -Path $testProj -Force | Out-Null
+        @(
+            "from flask import request",
+            "import subprocess",
+            "def run():",
+            "    cmd = request.args.get('cmd')",
+            "    return subprocess.run(cmd, shell=True)"
+        ) | Set-Content -Path (Join-Path $testProj "app.py") -Encoding UTF8
+    }
 }
 
 $scanCheck = "PASS"
