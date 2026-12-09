@@ -295,3 +295,46 @@ out = subprocess.run(
         py_findings
     );
 }
+
+#[test]
+fn test_rust_exec_ui_hashes_xml_xmlns_and_local_url_dummy_not_flagged() {
+    let mut counter = 0;
+
+    let rust_exec = r#"
+struct Runner;
+impl Runner {
+    fn exec(&mut self, cmd: &str) -> Option<()> { None }
+}
+fn run(r: &mut Runner) {
+    let _ = r.exec("open");
+}
+"#;
+    assert!(scan_source_code("runner.rs", rust_exec, &mut counter).is_empty());
+
+    let ui_hashes = r#"
+const ALGOS: [&str; 2] = ["MD5", "SHA-1"];
+struct H { md5: String, sha1: String }
+fn read(h: &H) -> [&str; 2] { [&h.md5, &h.sha1] }
+const OID: &str = "1.2.840.113549.2.5";
+const XML: &str = "<WLANProfile xmlns=\"http://www.microsoft.com/networking/WLAN/profile/v1\"/>";
+"#;
+    assert!(scan_source_code("hash_panel.rs", ui_hashes, &mut counter).is_empty());
+
+    let js_url = r#"const url = new URL(req.url, "http://x");"#;
+    assert!(scan_source_code("server.js", js_url, &mut counter).is_empty());
+}
+
+#[test]
+fn test_untainted_python_build_subprocess_list_is_not_high_or_critical() {
+    let mut counter = 0;
+    let py_build = r#"
+import os, subprocess
+server = subprocess.Popen(["node", os.path.join(work, "server.js"), str(port)], stdout=subprocess.PIPE)
+"#;
+    let findings = scan_source_code("make_splash.py", py_build, &mut counter);
+    assert!(
+        !findings.iter().any(|f| f.severity == Severity::HIGH || f.severity == Severity::CRITICAL),
+        "expected untainted list subprocess call not to be HIGH/CRITICAL, got {:?}",
+        findings
+    );
+}

@@ -126,6 +126,21 @@ func TestDetermineOSVSeverity(t *testing.T) {
 	if sev2 != "CRITICAL" {
 		t.Errorf("expected CRITICAL, got %s", sev2)
 	}
+
+	vUnmaintained := osv.Vulnerability{
+		ID:      "RUSTSEC-2025-0141",
+		Summary: "Bincode is unmaintained",
+		Affected: []osv.AffectedEntry{
+			{
+				DatabaseSpecific: map[string]interface{}{
+					"informational": "unmaintained",
+				},
+			},
+		},
+	}
+	if got := determineOSVSeverity(vUnmaintained); got != "INFO" {
+		t.Errorf("expected INFO for unmaintained advisory, got %s", got)
+	}
 }
 
 func TestHandleStatus_NonGit(t *testing.T) {

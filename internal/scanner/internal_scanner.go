@@ -951,25 +951,17 @@ func RunInternalScannerWithProgress(projectPath string, progress ScanProgressFun
 						}
 					}
 
-					// Skip localhost, loopback, and schemas for Insecure HTTP rule
-					if r.id == "VG-SAST-006" {
-						lineLower := strings.ToLower(line)
-						if strings.Contains(lineLower, "http://localhost") ||
-							strings.Contains(lineLower, "http://127.0.0.1") ||
-							strings.Contains(lineLower, "http://0.0.0.0") ||
-							strings.Contains(lineLower, "http://::1") ||
-							strings.Contains(lineLower, "http://[::1]") ||
-							strings.Contains(lineLower, "w3.org") ||
-							strings.Contains(lineLower, "schemas.") ||
-							strings.Contains(lineLower, "json-schema.org") ||
-							strings.Contains(lineLower, "apache.org") ||
-							strings.Contains(lineLower, "example.com") ||
-							strings.Contains(lineLower, "example.org") ||
-							strings.Contains(lineLower, "http://{") ||
-							strings.Contains(lineLower, "http://${") ||
-							strings.Contains(lineLower, "http://%") {
-							continue
-						}
+					if r.id == "VG-SAST-003" && !isValidEvalCallGo(ext, line) {
+						continue
+					}
+
+					if r.id == "VG-SAST-005" && !isActionableWeakCryptoGo(line, trimmed) {
+						continue
+					}
+
+					// Skip localhost, loopback, schemas, and XML namespaces for Insecure HTTP rule
+					if r.id == "VG-SAST-006" && isSafeHTTPContextGo(line) {
+						continue
 					}
 
 					confidence := "HIGH"
@@ -1065,6 +1057,7 @@ func RunInternalScannerWithProgress(projectPath string, progress ScanProgressFun
 								break
 							}
 						}
+						foundTaintedCmd := false
 						for k, td := range taintedTable {
 							parts := strings.Split(k, "@")
 							tVar := parts[0]
@@ -1073,6 +1066,7 @@ func RunInternalScannerWithProgress(projectPath string, progress ScanProgressFun
 								if td.sanitizedCmd || strings.Contains(callLine, "shlex.quote") {
 									continue
 								}
+								foundTaintedCmd = true
 								confidence = "HIGH"
 								severity = "CRITICAL"
 								sourceField = td.sourceExpr
@@ -1082,6 +1076,11 @@ func RunInternalScannerWithProgress(projectPath string, progress ScanProgressFun
 								description = fmt.Sprintf("Untrusted input from variable '%s' (source line %d) directly reaches command execution sink.", tVar, td.sourceLine)
 								break
 							}
+						}
+						if isListInvocation && r.id == "VG-SAST-002" && !foundTaintedCmd {
+							severity = "LOW"
+							confidence = "LOW"
+							description = "Subprocess list call with non-constant argument detected without untrusted input source. Verify arguments cannot become user-controlled."
 						}
 					}
 
@@ -1287,7 +1286,7 @@ func RunInternalScannerWithProgress(projectPath string, progress ScanProgressFun
 func joinMultilineGoCall(lines []string, startIdx int) string {
 	joined := lines[startIdx]
 	depth := strings.Count(joined, "(") - strings.Count(joined, ")")
-	for i := startIdx + 1; depth > 0 && i < len(lines) && i <= startIdx+12; i++ {
+	for i := startIdx + 1; depth > 0 && i < len(lines) && i <= startIdx+24; i++ {
 		next := strings.TrimSpace(lines[i])
 		if next != "" {
 			joined += " " + next
@@ -1295,6 +1294,124 @@ func joinMultilineGoCall(lines []string, startIdx int) string {
 		}
 	}
 	return joined
+}
+
+var (
+	goEvalCallRe        = regexp.MustCompile(`(?i)(?:^|[^\w.>]|window\.|global\.|globalThis\.)eval\s*\(`)
+	goJSFuncCallRe      = regexp.MustCompile(`\b(?:new\s+)?Function\s*\(`)
+	goPyExecCallRe      = regexp.MustCompile(`(?:^|[^.\w])exec\s*\(`)
+	goWeakCryptoRe      = regexp.MustCompile(`(?i)\b(md5|sha1|DES|RC4)\b|Math\.random\(\)`)
+	goWeakCryptoCallRe  = regexp.MustCompile(`(?i)(?:\b(?:md5|sha1|des|rc4)\s*(?:\(|::|\.(?:new|sum|update|finalize|create|encrypt|decrypt))|\.(?:md5|sha1|des|rc4)\s*\()`)
+	goNewURLDummyBaseRe = regexp.MustCompile(`(?i)new\s+URL\([^)]*['"]http://[a-z0-9-]+(?::\d+)?/?['"]`)
+)
+
+func maskQuotedContentsGo(line string) string {
+	var b strings.Builder
+	b.Grow(len(line))
+	var quote byte
+	for i := 0; i < len(line); i++ {
+		ch := line[i]
+		if quote != 0 {
+			if ch == '\\' && i+1 < len(line) {
+				i++
+				continue
+			}
+			if ch == quote {
+				b.WriteByte(ch)
+				quote = 0
+			}
+		} else {
+			if ch == '"' || ch == '\'' || ch == '`' {
+				b.WriteByte(ch)
+				quote = ch
+			} else {
+				b.WriteByte(ch)
+			}
+		}
+	}
+	return b.String()
+}
+
+func isValidEvalCallGo(ext, line string) bool {
+	extLower := strings.ToLower(ext)
+	switch extLower {
+	case ".py", ".pyw", ".js", ".ts", ".jsx", ".tsx", ".php", ".rb":
+	default:
+		return false
+	}
+
+	unquoted := maskQuotedContentsGo(line)
+	trimmed := strings.TrimSpace(unquoted)
+	lower := strings.ToLower(trimmed)
+	if strings.HasPrefix(lower, "def exec(") || strings.HasPrefix(lower, "def eval(") ||
+		strings.HasPrefix(lower, "function exec(") || strings.HasPrefix(lower, "function eval(") ||
+		strings.HasPrefix(lower, "function function(") {
+		return false
+	}
+
+	if goEvalCallRe.MatchString(trimmed) {
+		return true
+	}
+	if (extLower == ".js" || extLower == ".ts" || extLower == ".jsx" || extLower == ".tsx") && goJSFuncCallRe.MatchString(trimmed) {
+		return true
+	}
+	return (extLower == ".py" || extLower == ".pyw") && goPyExecCallRe.MatchString(trimmed)
+}
+
+func isActionableWeakCryptoGo(line, trimmed string) bool {
+	tLower := strings.ToLower(trimmed)
+	if strings.HasPrefix(tLower, "use ") || strings.HasPrefix(tLower, "import ") ||
+		strings.HasPrefix(tLower, "from ") || strings.HasPrefix(tLower, "#include") {
+		return false
+	}
+
+	lineLower := strings.ToLower(line)
+	hasFactory := strings.Contains(lineLower, "createhash") ||
+		strings.Contains(lineLower, "createcipher") ||
+		strings.Contains(lineLower, "getinstance") ||
+		strings.Contains(lineLower, "algorithms.") ||
+		strings.Contains(lineLower, "digestutils") ||
+		strings.Contains(lineLower, "cryptojs") ||
+		strings.Contains(lineLower, "hashlib.")
+
+	codeView := line
+	if !hasFactory {
+		codeView = maskQuotedContentsGo(line)
+	}
+	if !goWeakCryptoRe.MatchString(codeView) {
+		return false
+	}
+	if strings.Contains(codeView, "Math.random()") || hasFactory {
+		return true
+	}
+	return goWeakCryptoCallRe.MatchString(codeView)
+}
+
+func isSafeHTTPContextGo(line string) bool {
+	lineLower := strings.ToLower(line)
+	if strings.Contains(lineLower, "http://localhost") ||
+		strings.Contains(lineLower, "http://127.0.0.1") ||
+		strings.Contains(lineLower, "http://0.0.0.0") ||
+		strings.Contains(lineLower, "http://::1") ||
+		strings.Contains(lineLower, "http://[::1]") ||
+		strings.Contains(lineLower, "w3.org") ||
+		strings.Contains(lineLower, "schemas.") ||
+		strings.Contains(lineLower, "json-schema.org") ||
+		strings.Contains(lineLower, "apache.org") ||
+		strings.Contains(lineLower, "example.com") ||
+		strings.Contains(lineLower, "example.org") ||
+		strings.Contains(lineLower, "purl.org") ||
+		strings.Contains(lineLower, "ogp.me") ||
+		strings.Contains(lineLower, "openxmlformats.org") ||
+		strings.Contains(lineLower, "xmlns") ||
+		strings.Contains(lineLower, "xsi:schemalocation") ||
+		strings.Contains(lineLower, "<!doctype") ||
+		strings.Contains(lineLower, "http://{") ||
+		strings.Contains(lineLower, "http://${") ||
+		strings.Contains(lineLower, "http://%") {
+		return true
+	}
+	return goNewURLDummyBaseRe.MatchString(line)
 }
 
 func collectGoIgnoreDirectives(relPath, content string, suppressions map[string]map[int][]string) {

@@ -91,15 +91,15 @@ VibeGuard operates as a decoupled, multi-language security architecture combinin
   - Masks detected credentials (`sk-demo-****`, `password=********`) to protect secrets in logs.
 - **Fallback Go Scanner Engine (`internal/scanner/runner.go`, `internal/scanner/rules.go`, `internal/scanner/internal_scanner.go`, `internal/scanner/secrets.go`)**:
   - Automatically invoked if the compiled Rust binary is not present in the environment.
-  - Implements 100% equivalent canonical rule definitions (`VG-SAST-*`, `VG-DCK-*`, `VG-AUTH-*`, `VG-WEBHOOK-*`, `VG-SEC-*`), data-flow taint tracking, unified inline suppressions (`# vibeguard-ignore` / `// vibeguard-ignore`), multi-line `shlex.quote` / `SafeLoader` checks, Docker Compose scanning, cross-file correlation, and confidence scoring — verified by `internal/scanner/golden_parity_test.go`.
+  - Implements 100% equivalent canonical rule definitions (`VG-SAST-*`, `VG-DCK-*`, `VG-AUTH-*`, `VG-WEBHOOK-*`, `VG-SEC-*`), data-flow taint tracking, unified inline suppressions (`# vibeguard-ignore` / `// vibeguard-ignore`), multi-line `shlex.quote` / `SafeLoader` checks, dynamic-language `eval`/`exec`, quote-aware crypto, XML `xmlns` / dummy URL checks, Docker Compose scanning, cross-file correlation, and confidence scoring — verified by `internal/scanner/golden_parity_test.go`.
   - Emits real-time progress callbacks (`ScanProgressFunc`) reporting file index, total count, and current file path.
 
 ### 2.3 Dependency Vulnerability Engine (`internal/dependencies/` & `internal/osv/`)
 - **Manifest Parsers**:
   - Go: `go.mod`
-  - Node.js: `package.json` & `package-lock.json`
+  - Node.js: `package.json` & `package-lock.json` (workspace lockfile-aware)
   - Python: `requirements.txt`
-  - Rust: `Cargo.toml` & `Cargo.lock`
+  - Rust: `Cargo.toml` & `Cargo.lock` (prefers workspace root `Cargo.lock` for sub-crates; classifies `unmaintained`/`notice` advisories without CVSS as `INFO`)
 - **Two-Tier Global/Local OSV Cache Subsystem**:
   - Dual-tier lookup architecture: queries local target `.vibeguard/cache/osv/` first, automatically checks global `%LOCALAPPDATA%\VibeGuard\cache\osv/` on cache misses, and mirrors results locally.
   - Automatic 24-hour TTL expiration with Stale-While-Revalidate (SWR) fallback: serves cached intelligence if upstream OSV APIs fail or are offline.

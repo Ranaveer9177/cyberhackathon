@@ -141,7 +141,7 @@ scanner/
 │   ├── lexer.rs              # Shared tokenizer, comment/docstring preprocessor & recursive-descent expr parser
 │   ├── tests.rs              # Cross-language lexer, object-literal & Python `in` unit tests
 │   └── {python,javascript,typescript,go,java,ruby,php}/mod.rs
-├── rules/                    # Semantic rules (e.g. rules/ssrf/mod.rs HTTP sink & guard checks)
+├── rules/                    # Semantic rules (rules/ssrf/mod.rs HTTP checks, rules/command/mod.rs shell-mode analysis)
 ├── semantic/                 # Project-wide semantic modeling
 │   ├── mod.rs                # ProjectModel, SymbolTable, CallGraph
 │   ├── symbol.rs             # Cross-file symbol resolution

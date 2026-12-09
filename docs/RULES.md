@@ -61,11 +61,11 @@ All detected credentials have their sensitive values masked in all outputs (term
 | Rule ID | Name | CWE | Description | Severity | Gate Policy |
 | :--- | :--- | :---: | :--- | :---: | :---: |
 | `VG-SAST-001` | Potential SQL Injection | `CWE-89` | Dynamic query construction via Python f-strings, `%` formatting, `.format()`, string concatenation, Go `fmt.Sprintf`, or template literals with untrusted data-flow tracking | `HIGH` | **BLOCKS** |
-| `VG-SAST-002` | Potential OS Command Injection | `CWE-78` | Untrusted command execution via system/exec functions (`subprocess`, `os.system`, `exec.Command`, `child_process`) | `HIGH` | **BLOCKS** |
-| `VG-SAST-003` | Dangerous Eval Function | `CWE-95` | Dynamic code evaluation (`eval()`, `Function()`, `exec()`) | `HIGH` | **BLOCKS** |
+| `VG-SAST-002` | Potential OS Command Injection | `CWE-78` | Untrusted command execution via system/exec functions (`subprocess`, `os.system`, `exec.Command`, `child_process`; untainted `shell=False` list calls surface as `LOW` advisory) | `HIGH` (`LOW` untainted list) | **BLOCKS** (`HIGH`/`CRITICAL`) |
+| `VG-SAST-003` | Dangerous Eval Function | `CWE-95` | Dynamic code evaluation (`eval()`, JS `Function()`, Python bare `exec()` — dynamic languages only, excludes defs and method `.exec()`) | `HIGH` | **BLOCKS** |
 | `VG-SAST-004` | Potential TLS Misconfiguration | `CWE-295` | Disabled certificate verification (`InsecureSkipVerify: true`, `verify=False`, `rejectUnauthorized: false`; safe `InsecureSkipVerify: false` excluded) | `HIGH` | **BLOCKS** |
-| `VG-SAST-005` | Weak Cryptography | `CWE-327` | Deprecated hashing or cipher algorithms (`MD5`, `SHA1`, `DES`, `RC4`, `Math.random()`) | `MEDIUM` | Advisory |
-| `VG-SAST-006` | Potential Insecure HTTP Connection | `CWE-319` | Unencrypted plaintext HTTP URL in production code (loopback and schemas excluded) | `MEDIUM` | Advisory |
+| `VG-SAST-005` | Weak Cryptography | `CWE-327` | Deprecated hashing or cipher calls (`MD5`, `SHA1`, `DES`, `RC4`, `Math.random()`; excludes UI/OID string tables, imports, and struct fields) | `MEDIUM` | Advisory |
+| `VG-SAST-006` | Potential Insecure HTTP Connection | `CWE-319` | Unencrypted plaintext HTTP URL in production code (loopback, schemas, XML `xmlns`, and dummy `new URL(..., "http://x")` bases excluded) | `MEDIUM` | Advisory |
 | `VG-SAST-007` | Hardcoded Credentials | `CWE-798` | Embedded passwords in source code declarations | `HIGH` | **BLOCKS** |
 | `VG-SAST-008` | Shell Execution with Untrusted Input | `CWE-78` | Subprocess invocation with `shell=True` or `shell=1` enabling arbitrary shell escalation | `HIGH` | **BLOCKS** |
 | `VG-SAST-009` | Insecure Deserialization | `CWE-502` | Unsafe object deserialization call sites (`pickle.loads()`, `yaml.unsafe_load()`, `marshal.loads()`, `yaml.load()` without single/multi-line `SafeLoader`/`CSafeLoader`) | `CRITICAL` / `HIGH` | **BLOCKS** |
@@ -176,4 +176,8 @@ Developers can suppress intentional edge cases directly in source or configurati
 - **Suppress specific rule IDs only:** `# vibeguard-ignore VG-SAST-004` or `// vibeguard-ignore VG-SAST-003, VG-SEC-001`
 
 Targeted rules match `id`, `rule_id`, and `detector_ids` case-insensitively — unrelated findings on the same line remain active.
+
+### 6.4 Dependency Workspace & Informational Advisory Policy
+- **Workspace Lockfiles**: `Cargo.toml` and `package.json` under a workspace root (`[workspace]` / `"workspaces"`) automatically defer to the root lockfile (`Cargo.lock` / `package-lock.json`) for exact resolved versions.
+- **Informational OSV Notices**: Pure maintenance advisories (`database_specific.informational == "unmaintained"` / `"notice"` without CVSS) are classified as `INFO` (`0` score deduction).
 

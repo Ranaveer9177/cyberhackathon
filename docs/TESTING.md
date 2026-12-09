@@ -18,11 +18,11 @@ go test -v ./...
 - `internal/config`: Default configuration loading, JSON validation, and exclusion path matching.
 - `internal/database`: Offline `security.db` seed corpus (50 advisories across 49 packages), semver lookups (Go/PyPI/npm/crates.io), and import/export.
 - `internal/defender`: Windows Defender & AV detection, WMI product queries, Win32 error analysis, and pop-up modal logic.
-- `internal/dependencies`: Manifest parsing (Go, npm, Python, Cargo) and exclusion filtering.
+- `internal/dependencies`: Manifest parsing (Go, npm, Python, Cargo), workspace lockfile precedence (`Cargo.lock`, `package-lock.json`), and exclusion filtering.
 - `internal/errors`: Structured machine-readable error codes (`VG-E001` through `VG-E008`).
 - `internal/gate`: Policy threshold evaluation and exit code mapping.
 - `internal/git`: Hook installation/uninstallation, user hook preservation, ref tuple parsing, snapshot creation, and bare remote E2E tests.
-- `internal/osv`: Google OSV API client, persistent SHA-256 disk cache (`.vibeguard/cache/osv/`), and offline mode.
+- `internal/osv`: Google OSV API client, persistent SHA-256 disk cache (`.vibeguard/cache/osv/`), `unmaintained`/`notice` `INFO` severity classification, and offline mode.
 - `internal/report`: JSON, HTML (with contextual escaping), SARIF 2.1.0 report generation, and terminal formatting.
 - `internal/risk`: Deterministic mathematical risk scoring calculations.
 - `internal/scanner`: Dual-engine scanner execution, finding deduplication, exclusion skipping, FastNote benchmark suite (`fastnote_test.go`), Golden Go-vs-Rust Parity & Safe Corpus suite (`golden_parity_test.go`), and context-aware secret & filename detection tests (`secrets_test.go`).
@@ -33,7 +33,7 @@ go test -v ./...
 cargo test --manifest-path scanner/Cargo.toml
 cargo clippy --manifest-path scanner/Cargo.toml -- -D warnings
 ```
-- 82 unit tests verifying pure-Rust AST lexing & expression parsing across 7 languages (including triple-quoted docstrings, block comments, JS template literals, `in` membership guards, object literals, and multi-line signatures), SSRF constructor precision, inline `vibeguard-ignore` suppressions, SAST docstring/comment suppression, sensitive filenames, credential assignments, evidence masking, data-flow SQL injection f-strings, command injection escalation, weak password hashing, predictable tokens, webhook signature verification, and Docker Compose security rules. Zero Clippy warnings.
+- 84 unit tests verifying pure-Rust AST lexing & expression parsing across 7 languages (including triple-quoted docstrings, block comments, JS template literals, `in` membership guards, object literals, and multi-line signatures), SSRF constructor precision, inline `vibeguard-ignore` suppressions, `VG-SAST-003`/`005`/`006` and untainted `shell=False` command-list precision, Swift/source-extension secret checks, SAST docstring/comment suppression, sensitive filenames, credential assignments, evidence masking, data-flow SQL injection f-strings, command injection escalation, weak password hashing, predictable tokens, webhook signature verification, and Docker Compose security rules.
 
 ---
 
@@ -222,5 +222,5 @@ To rigorously verify linear algorithmic throughput and zero-leak reliability und
 | **5,000 Files** | Python AST, Go handlers, JS services, YAML configs | **5.719s** | Zero leaks | **PASS (Score: 100/100)** |
 | **10,000 Files** | Heterogeneous multi-language code + nested structures | **15.191s** | Zero leaks | **PASS (Score: 100/100)** |
 
-- **Sub-Second & Offline Repositories**: Offline self-scan across 113 source files completes in **~0.5s** (`518ms`–`1.45s`) with `target/` pruning and `100/100 PASSED`; live cached scans finish in **0.658s–1.044s** via Two-Tier OSV caching.
+- **Sub-Second & Offline Repositories**: Self-scan across 113 source files completes in **~0.5s** offline (`~1.4s` online) with `target/` pruning and `100/100 PASSED`; live cached scans finish in **0.658s–1.43s** via Two-Tier OSV caching.
 - **Architectural Safeguards**: Adaptive timeout algorithm ($5\text{s} \text{ per } 100 \text{ files}$, clamped 300s–1200s), 8MB file ceiling, and 1,024-byte traversal binary probing prevent OOM errors or stalling on up to 35,000+ files.

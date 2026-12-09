@@ -12,7 +12,32 @@ var (
 	highKeywordRegex     = regexp.MustCompile(`(?i)\b(command injection|sql injection|sqli|prototype pollution|authentication bypass|privilege escalation)\b`)
 	mediumKeywordRegex   = regexp.MustCompile(`(?i)\b(cross-site scripting|xss|open redirect|directory traversal|path traversal|csrf|denial of service|dos|ssrf)\b`)
 	lowKeywordRegex      = regexp.MustCompile(`(?i)\b(information disclosure|sensitive data exposure|debug information)\b`)
+	unmaintainedRegex    = regexp.MustCompile(`(?i)\b(is unmaintained|no longer maintained|unmaintained crate|unmaintained package|permanently unmaintained)\b`)
 )
+
+func isInformationalNotice(v Vulnerability) bool {
+	checkMap := func(m map[string]interface{}) bool {
+		if m == nil {
+			return false
+		}
+		if info, ok := m["informational"].(string); ok {
+			switch strings.ToLower(strings.TrimSpace(info)) {
+			case "unmaintained", "notice":
+				return true
+			}
+		}
+		return false
+	}
+	if checkMap(v.DatabaseSpecific) {
+		return true
+	}
+	for _, aff := range v.Affected {
+		if checkMap(aff.DatabaseSpecific) {
+			return true
+		}
+	}
+	return len(v.Severity) == 0 && unmaintainedRegex.MatchString(v.Summary)
+}
 
 // DetermineSeverity evaluates an OSV vulnerability and maps it to CRITICAL, HIGH, MEDIUM, or LOW.
 func DetermineSeverity(v Vulnerability) string {
@@ -84,7 +109,12 @@ func DetermineSeverity(v Vulnerability) string {
 		}
 	}
 
-	// 3. Match against word boundaries in text (no substring collisions like "rce" in "source")
+	// 3. Pure maintenance/notice advisories (e.g. RUSTSEC unmaintained) without CVSS/severity
+	if isInformationalNotice(v) {
+		return "INFO"
+	}
+
+	// 4. Match against word boundaries in text (no substring collisions like "rce" in "source")
 	combinedText := v.Summary + " " + v.Details
 	if rceRegex.MatchString(combinedText) || criticalKeywordRegex.MatchString(combinedText) {
 		return "CRITICAL"
@@ -99,6 +129,6 @@ func DetermineSeverity(v Vulnerability) string {
 		return "LOW"
 	}
 
-	// 4. Default to MEDIUM for unclassified vulnerabilities
+	// 5. Default to MEDIUM for unclassified vulnerabilities
 	return "MEDIUM"
 }

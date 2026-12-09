@@ -31,9 +31,10 @@ type SeverityEntry struct {
 }
 
 type AffectedEntry struct {
-	Package  AffectedPackage `json:"package"`
-	Ranges   []Range         `json:"ranges"`
-	Versions []string        `json:"versions"`
+	Package          AffectedPackage        `json:"package"`
+	Ranges           []Range                `json:"ranges"`
+	Versions         []string               `json:"versions"`
+	DatabaseSpecific map[string]interface{} `json:"database_specific,omitempty"`
 }
 
 type AffectedPackage struct {

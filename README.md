@@ -4,9 +4,9 @@
 > *Catch leaked secrets, injection vulnerabilities, risky containers, and vulnerable dependencies locally — before code ever leaves your machine.*
 
 [![Version](https://img.shields.io/badge/version-v7.2.1-blue.svg)](docs/CHANGELOG.md)
-[![Self-Scan](https://img.shields.io/badge/self--scan-100%2F100_PASSED_(0.5s)-brightgreen.svg)](docs/TESTING.md)
+[![Self-Scan](https://img.shields.io/badge/self--scan-100%2F100_PASSED-brightgreen.svg)](docs/TESTING.md)
 [![Go Tests](https://img.shields.io/badge/go_tests-13_packages_passing-00ADD8.svg)](docs/TESTING.md)
-[![Rust Tests](https://img.shields.io/badge/rust_tests-82_unit_tests_passing-orange.svg)](docs/TESTING.md)
+[![Rust Tests](https://img.shields.io/badge/rust_tests-84_unit_tests_passing-orange.svg)](docs/TESTING.md)
 [![SARIF](https://img.shields.io/badge/SARIF-2.1.0_Compliant-purple.svg)](internal/report/sarif.go)
 [![Platform](https://img.shields.io/badge/platform-Windows_10%2F11-lightgrey.svg)](docs/SETUP.md)
 [![License](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](LICENSE)
@@ -180,19 +180,21 @@ vibeguard db import path\to\advisories.json
 | `open(os.path.join(DIR, os.path.basename(filename)))` | ✅ **CLEAN** |
 | `axios.create({ baseURL })`, `requests.Session()`, `httpx.Client()`, `ALLOWED_HOSTS` | ✅ **CLEAN** |
 | `InsecureSkipVerify: false` (explicitly enabled TLS) | ✅ **CLEAN** |
+| Rust `fn exec()` / `r.exec()`, Swift UI variables (`let password = PasswordField()`), UI hash labels (`["MD5", "SHA-1"]`), XML `xmlns="http://..."`, `new URL(req.url, "http://x")` | ✅ **CLEAN** |
+| Untainted build-script list `subprocess.Popen(["node", os.path.join(...)])` | ℹ️ **LOW ADVISORY** |
 | `# vibeguard-ignore [VG-...]` inline or previous-line suppression | ✅ **SUPPRESSED** |
 
 ---
 
 ## Verified Test & Performance Metrics
 
-Measured locally after the modularization, lexer AST, false-positive hardening, and Golden Parity updates:
+Measured locally after the modularization, lexer AST, false-positive hardening, workspace SCA, and Golden Parity updates:
 
 | Verification Check | Verified Result |
 | :--- | :--- |
-| **Go Test Suite (`go test -count=1 ./...` & `go vet ./...`)** | **All 13 Go packages PASS** (includes Go-vs-Rust Golden Safe & Vulnerable Parity tests) |
-| **Rust Engine (`cargo test`, `cargo clippy -- -D warnings`, `cargo fmt --check`)** | **82 / 82 unit tests PASS**, 0 Clippy warnings |
-| **Repository Self-Scan (`vibeguard.exe scan . --offline`)** | **`100/100 PASSED`** in `~0.5s` (`113` files scanned, `44` excluded) |
+| **Go Test Suite (`go test -count=1 ./...`)** | **All 13 Go packages PASS** (includes workspace `Cargo.lock`, `RUSTSEC` `unmaintained -> INFO`, and Go-vs-Rust Golden Parity tests) |
+| **Rust Engine (`cargo test`)** | **84 / 84 unit tests PASS** (cross-language AST, SAST, command-list, and secret regression suites) |
+| **Repository Self-Scan (`vibeguard.exe scan .`)** | **`100/100 PASSED`** in `~1.4s` online / `~0.5s` offline (`113` files scanned, `44` excluded) |
 | **Golden Safe & False-Positive Corpora (`--offline`)** | **Exit `0` (`PASSED`)**, Score `97–100/100` (0 blocking findings) |
 | **FastNote Benchmark Suite** | **100% Recall (80/80)**, **100% Specificity (18/18 safe controls)** |
 

@@ -10,6 +10,12 @@ use std::sync::OnceLock;
 static WEBHOOK_ROUTE_RE: OnceLock<Regex> = OnceLock::new();
 static BODY_CONSUMPTION_RE: OnceLock<Regex> = OnceLock::new();
 static SIGNATURE_CHECK_RE: OnceLock<Regex> = OnceLock::new();
+static EVAL_CALL_RE: OnceLock<Regex> = OnceLock::new();
+static JS_FUNC_CALL_RE: OnceLock<Regex> = OnceLock::new();
+static PY_EXEC_CALL_RE: OnceLock<Regex> = OnceLock::new();
+static WEAK_CRYPTO_RE: OnceLock<Regex> = OnceLock::new();
+static WEAK_CRYPTO_CALL_RE: OnceLock<Regex> = OnceLock::new();
+static NEW_URL_DUMMY_RE: OnceLock<Regex> = OnceLock::new();
 
 pub fn scan_source_code(
     file_path: &str,
@@ -143,42 +149,19 @@ pub fn scan_source_code(
                     continue;
                 }
 
-                // Dangerous Eval refinement: database executions (db.Exec, tx.Exec) and regex executions are not code eval
-                if rule.id == "VG-SAST-003" {
-                    let line_lower = line.to_lowercase();
-                    if line_lower.contains("db.exec(")
-                        || line_lower.contains("tx.exec(")
-                        || line_lower.contains("conn.exec(")
-                        || line_lower.contains("stmt.exec(")
-                        || line_lower.contains("re.exec(")
-                        || line_lower.contains("regex.exec(")
-                        || line.contains(r#"contains("db.exec"#)
-                        || line.contains(r#"contains("tx.exec"#)
-                    {
-                        continue;
-                    }
+                // Dangerous Eval refinement: only valid in dynamic languages on non-definition, non-method calls
+                if rule.id == "VG-SAST-003" && !is_valid_eval_call(ext, line) {
+                    continue;
+                }
+
+                // Weak Crypto refinement: ignore imports, struct fields/property reads, and plain UI/OID string literals
+                if rule.id == "VG-SAST-005" && !is_actionable_weak_crypto(line, trimmed) {
+                    continue;
                 }
 
                 // Insecure HTTP URL refinement
-                if rule.id == "VG-SAST-006" {
-                    let line_lower = line.to_lowercase();
-                    if line_lower.contains("http://localhost")
-                        || line_lower.contains("http://127.0.0.1")
-                        || line_lower.contains("http://0.0.0.0")
-                        || line_lower.contains("http://::1")
-                        || line_lower.contains("http://[::1]")
-                        || line_lower.contains("w3.org")
-                        || line_lower.contains("schemas.")
-                        || line_lower.contains("json-schema.org")
-                        || line_lower.contains("apache.org")
-                        || line_lower.contains("example.com")
-                        || line_lower.contains("example.org")
-                        || line_lower.contains("http://{")
-                        || line_lower.contains("http://${")
-                        || line_lower.contains("http://%")
-                    {
-                        continue;
-                    }
+                if rule.id == "VG-SAST-006" && is_safe_http_context(line) {
+                    continue;
                 }
 
                 let mut confidence = "MEDIUM".to_string();
@@ -336,11 +319,12 @@ pub fn scan_source_code(
                             }
                         }
                     } else if !is_all_const {
-                        // Unknown variable (could be tainted) → HIGH with medium confidence
-                        severity = Severity::HIGH;
-                        confidence = "MEDIUM".to_string();
+                        // Untainted list-form subprocess calls (shell=False) cannot inject shell metacharacters;
+                        // surface as advisory LOW instead of blocking the gate as HIGH.
+                        severity = Severity::LOW;
+                        confidence = "LOW".to_string();
                         description =
-                            "Subprocess list call with non-constant argument detected. If the argument originates from user input, argument/option injection may be possible."
+                            "Subprocess list call with non-constant argument detected without untrusted input source. Verify arguments cannot become user-controlled."
                                 .to_string();
                     } else {
                         continue;
@@ -661,7 +645,7 @@ fn join_multiline_call(lines: &[&str], start_idx: usize) -> String {
     let mut joined = lines[start_idx].to_string();
     let (mut paren, _, _) = count_code_delimiters(&joined, LexLang::Python);
     let mut i = start_idx + 1;
-    while paren > 0 && i < lines.len() && i <= start_idx + 12 {
+    while paren > 0 && i < lines.len() && i <= start_idx + 24 {
         let next = lines[i].trim();
         if !next.is_empty() {
             joined.push(' ');
@@ -672,6 +656,155 @@ fn join_multiline_call(lines: &[&str], start_idx: usize) -> String {
         i += 1;
     }
     joined
+}
+
+/// Replaces the contents of single/double-quoted literals with empty quotes so regex checks
+/// inspect code structure rather than UI text, OID names, or documentation strings.
+fn mask_quoted_contents(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let chars: Vec<char> = line.chars().collect();
+    let mut i = 0;
+    let mut quote: Option<char> = None;
+    while i < chars.len() {
+        let ch = chars[i];
+        match quote {
+            Some(q) => {
+                if ch == '\\' && i + 1 < chars.len() {
+                    i += 2;
+                    continue;
+                }
+                if ch == q {
+                    out.push(q);
+                    quote = None;
+                }
+            }
+            None => {
+                if ch == '"' || ch == '\'' || ch == '`' {
+                    out.push(ch);
+                    quote = Some(ch);
+                } else {
+                    out.push(ch);
+                }
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+fn is_valid_eval_call(ext: &str, line: &str) -> bool {
+    let ext_lower = ext.to_lowercase();
+    let dynamic_lang = matches!(
+        ext_lower.as_str(),
+        "py" | "pyw" | "js" | "ts" | "jsx" | "tsx" | "php" | "rb"
+    );
+    if !dynamic_lang {
+        return false;
+    }
+
+    let unquoted = mask_quoted_contents(line);
+    let trimmed = unquoted.trim();
+    let lower = trimmed.to_lowercase();
+
+    // Skip function/method declarations (e.g. `def exec(...)`, `function eval(...)`)
+    if lower.starts_with("def exec(")
+        || lower.starts_with("def eval(")
+        || lower.starts_with("function exec(")
+        || lower.starts_with("function eval(")
+        || lower.starts_with("function function(")
+    {
+        return false;
+    }
+
+    let has_eval = EVAL_CALL_RE
+        .get_or_init(|| Regex::new(r"(?i)(?:^|[^\w.>]|window\.|global\.|globalThis\.)eval\s*\(").unwrap())
+        .is_match(trimmed);
+    let has_js_function = matches!(ext_lower.as_str(), "js" | "ts" | "jsx" | "tsx")
+        && JS_FUNC_CALL_RE
+            .get_or_init(|| Regex::new(r"\b(?:new\s+)?Function\s*\(").unwrap())
+            .is_match(trimmed);
+    let has_py_exec = matches!(ext_lower.as_str(), "py" | "pyw")
+        && PY_EXEC_CALL_RE
+            .get_or_init(|| Regex::new(r"(?:^|[^.\w])exec\s*\(").unwrap())
+            .is_match(trimmed);
+
+    has_eval || has_js_function || has_py_exec
+}
+
+fn is_actionable_weak_crypto(line: &str, trimmed: &str) -> bool {
+    let t_lower = trimmed.to_lowercase();
+    if t_lower.starts_with("use ")
+        || t_lower.starts_with("import ")
+        || t_lower.starts_with("from ")
+        || t_lower.starts_with("#include")
+    {
+        return false;
+    }
+
+    let line_lower = line.to_lowercase();
+    let has_crypto_factory = line_lower.contains("createhash")
+        || line_lower.contains("createcipher")
+        || line_lower.contains("getinstance")
+        || line_lower.contains("algorithms.")
+        || line_lower.contains("digestutils")
+        || line_lower.contains("cryptojs")
+        || line_lower.contains("hashlib.");
+
+    let code_view = if has_crypto_factory {
+        line.to_string()
+    } else {
+        mask_quoted_contents(line)
+    };
+
+    let weak_re = WEAK_CRYPTO_RE
+        .get_or_init(|| Regex::new(r"(?i)\b(md5|sha1|DES|RC4)\b|Math\.random\(\)").unwrap());
+    if !weak_re.is_match(&code_view) {
+        return false;
+    }
+
+    // Reject pure struct field definitions (`pub md5: String`) or property reads (`h.md5`, `&*h.sha1`)
+    // when no crypto invocation/constructor appears on the line.
+    if code_view.contains("Math.random()") || has_crypto_factory {
+        return true;
+    }
+    WEAK_CRYPTO_CALL_RE
+        .get_or_init(|| {
+            Regex::new(r"(?i)(?:\b(?:md5|sha1|des|rc4)\s*(?:\(|::|\.(?:new|sum|update|finalize|create|encrypt|decrypt))|\.(?:md5|sha1|des|rc4)\s*\()")
+                .unwrap()
+        })
+        .is_match(&code_view)
+}
+
+fn is_safe_http_context(line: &str) -> bool {
+    let line_lower = line.to_lowercase();
+    if line_lower.contains("http://localhost")
+        || line_lower.contains("http://127.0.0.1")
+        || line_lower.contains("http://0.0.0.0")
+        || line_lower.contains("http://::1")
+        || line_lower.contains("http://[::1]")
+        || line_lower.contains("w3.org")
+        || line_lower.contains("schemas.")
+        || line_lower.contains("json-schema.org")
+        || line_lower.contains("apache.org")
+        || line_lower.contains("example.com")
+        || line_lower.contains("example.org")
+        || line_lower.contains("purl.org")
+        || line_lower.contains("ogp.me")
+        || line_lower.contains("openxmlformats.org")
+        || line_lower.contains("xmlns")
+        || line_lower.contains("xsi:schemalocation")
+        || line_lower.contains("<!doctype")
+        || line_lower.contains("http://{")
+        || line_lower.contains("http://${")
+        || line_lower.contains("http://%")
+    {
+        return true;
+    }
+
+    // Relative URL parser dummy base such as `new URL(req.url, "http://x")` (single-label host)
+    NEW_URL_DUMMY_RE
+        .get_or_init(|| Regex::new(r#"(?i)new\s+URL\([^)]*['"]http://[a-z0-9-]+(?::\d+)?/?['"]"#).unwrap())
+        .is_match(line)
 }
 
 #[cfg(test)]

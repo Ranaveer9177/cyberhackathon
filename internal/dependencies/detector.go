@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/vibeguard/vibeguard/internal/config"
 )
@@ -76,9 +77,8 @@ func DetectDependencies(projectPath string) ([]Dependency, error) {
 		case "package-lock.json":
 			fileDeps = ParsePackageLockJSON(content, path)
 		case "package.json":
-			// If package-lock.json exists in same dir, prefer the lockfile for exact installed versions
-			lockFile := filepath.Join(filepath.Dir(path), "package-lock.json")
-			if _, err := os.Stat(lockFile); os.IsNotExist(err) {
+			// Prefer package-lock.json in the same dir or an npm workspace root up to projectPath.
+			if !hasLockfile(path, projectPath, "package-lock.json", "package.json", `"workspaces"`) {
 				fileDeps = ParsePackageJSON(content, path)
 			}
 		case "requirements.txt":
@@ -86,9 +86,8 @@ func DetectDependencies(projectPath string) ([]Dependency, error) {
 		case "Cargo.lock":
 			fileDeps = ParseCargoLock(content, path)
 		case "Cargo.toml":
-			// If Cargo.lock exists in same dir, prefer the lockfile
-			lockFile := filepath.Join(filepath.Dir(path), "Cargo.lock")
-			if _, err := os.Stat(lockFile); os.IsNotExist(err) {
+			// Prefer Cargo.lock in the same dir or a Cargo workspace root up to projectPath.
+			if !hasLockfile(path, projectPath, "Cargo.lock", "Cargo.toml", "[workspace]") {
 				fileDeps = ParseCargoToml(content, path)
 			}
 		}
@@ -102,4 +101,37 @@ func DetectDependencies(projectPath string) ([]Dependency, error) {
 	}
 
 	return deps, nil
+}
+
+// hasLockfile checks for lockName next to manifestPath, or in an ancestor directory up to
+// rootPath whose workspaceManifest contains workspaceMarker (e.g. Cargo "[workspace]").
+func hasLockfile(manifestPath, rootPath, lockName, workspaceManifest, workspaceMarker string) bool {
+	dir := filepath.Clean(filepath.Dir(manifestPath))
+	if _, err := os.Stat(filepath.Join(dir, lockName)); err == nil {
+		return true
+	}
+
+	rootClean := filepath.Clean(rootPath)
+	for {
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		// Stay within the scanned project tree
+		if dir == rootClean {
+			break
+		}
+		dir = parent
+		if _, err := os.Stat(filepath.Join(dir, lockName)); err == nil {
+			if raw, err := os.ReadFile(filepath.Join(dir, workspaceManifest)); err == nil {
+				if strings.Contains(string(raw), workspaceMarker) {
+					return true
+				}
+			}
+		}
+		if dir == rootClean {
+			break
+		}
+	}
+	return false
 }

@@ -312,6 +312,10 @@ impl<'a> CommandRuleEngine<'a> {
 
                     if all_safe {
                         return (CommandControl::Sanitized, shell_mode);
+                    } else if shell_mode == ShellMode::ShellFalse
+                        && !elements.iter().any(is_explicit_untrusted_arg)
+                    {
+                        return (CommandControl::Unknown, shell_mode);
                     } else {
                         return (CommandControl::Derived, shell_mode);
                     }
@@ -347,6 +351,10 @@ impl<'a> CommandRuleEngine<'a> {
                     });
                     if all_safe {
                         return (CommandControl::Sanitized, shell_mode);
+                    } else if shell_mode == ShellMode::ShellFalse
+                        && !positional_args.iter().any(|a| is_explicit_untrusted_arg(a))
+                    {
+                        return (CommandControl::Unknown, shell_mode);
                     } else {
                         return (CommandControl::Derived, shell_mode);
                     }
@@ -399,6 +407,23 @@ impl<'a> CommandRuleEngine<'a> {
             (CommandControl::Constant, shell_mode)
         }
     }
+}
+
+fn is_explicit_untrusted_arg(arg: &ExprNode) -> bool {
+    if matches!(arg, ExprNode::FormattedString { .. }) {
+        return true;
+    }
+    let s = arg.to_source_string();
+    s.contains("request.")
+        || s.contains("req.")
+        || s.contains("params[")
+        || s.contains("args[")
+        || s.contains("r.URL")
+        || s.contains("GET[")
+        || s.contains("POST[")
+        || s.contains("sys.argv")
+        || s.contains("input(")
+        || s.contains("user_input")
 }
 
 #[cfg(test)]

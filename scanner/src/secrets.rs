@@ -34,7 +34,9 @@ pub fn is_sensitive_filename(file_path: &str) -> (bool, &'static str) {
         ".htpasswd" => (true, "HTTP basic auth password file"),
         _ => {
             let code_exts = [
-                "go", "rs", "js", "ts", "py", "java", "c", "cpp", "cs", "rb", "php",
+                "go", "rs", "js", "ts", "jsx", "tsx", "py", "pyw", "java", "c", "cpp", "cs", "rb",
+                "php", "swift", "kt", "kts", "scala", "dart", "m", "mm", "zig", "lua", "r", "pl",
+                "sh", "ps1",
             ];
             if file_name.starts_with(".env") || ext == "env" {
                 (true, "Environment configuration file")
@@ -79,7 +81,8 @@ pub fn compute_secret_confidence(
         .to_lowercase();
 
     let source_exts = [
-        "go", "rs", "js", "ts", "py", "java", "c", "cpp", "cs", "rb", "php",
+        "go", "rs", "js", "ts", "jsx", "tsx", "py", "pyw", "java", "c", "cpp", "cs", "rb", "php",
+        "swift", "kt", "kts", "scala", "dart", "m", "mm", "zig", "lua", "r", "pl", "sh", "ps1",
     ];
     let is_source = source_exts.contains(&ext.as_str());
 
@@ -690,6 +693,21 @@ mod tests {
             assert!(
                 findings.is_empty(),
                 "expected NO findings for negative case {:?}, got {:?}",
+                code,
+                findings
+            );
+        }
+
+        let swift_negative = [
+            "let password = PasswordField()\n",
+            "password: pw.isEmpty ? nil : pw,\n",
+            "let token = work\n",
+        ];
+        for code in swift_negative {
+            let findings = scan_secrets("ArchiveCreate.swift", code, &mut counter);
+            assert!(
+                findings.is_empty(),
+                "expected NO findings for Swift UI case {:?}, got {:?}",
                 code,
                 findings
             );

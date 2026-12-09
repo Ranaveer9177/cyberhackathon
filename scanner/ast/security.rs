@@ -429,9 +429,14 @@ fn check_command_arg(
                     ];
 
                     let (rule_id, severity, title, desc, cwe, rec) = if is_in_list {
+                        let sev = if var_info.untrusted_source.is_some() {
+                            Severity::HIGH
+                        } else {
+                            Severity::LOW
+                        };
                         (
                             "VG-CMD-LIST",
-                            Severity::HIGH,
+                            sev,
                             "Argument Injection via Subprocess List (AST Correlated)".to_string(),
                             format!(
                                 "AST analysis detected variable '{}' (defined on line {}) passed as an argument in subprocess list execution '{}([...])'. Attacker-controlled list arguments can enable option/argument injection.",

@@ -47,3 +47,29 @@ func TestDetectDependenciesExcludesTargetAndNonManifests(t *testing.T) {
 		t.Fatalf("expected only go.mod dependency (target/ skipped), got %+v", deps)
 	}
 }
+
+func TestDetectDependenciesPrefersWorkspaceCargoLockForSubcrates(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "Cargo.toml"), []byte("[workspace]\nmembers = [\"crates/a\"]\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	lock := "[[package]]\nname = \"tokio\"\nversion = \"1.54.1\"\n"
+	if err := os.WriteFile(filepath.Join(root, "Cargo.lock"), []byte(lock), 0644); err != nil {
+		t.Fatal(err)
+	}
+	subDir := filepath.Join(root, "crates", "a")
+	if err := os.MkdirAll(subDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(subDir, "Cargo.toml"), []byte("[package]\nname = \"a\"\nversion = \"0.1.0\"\n\n[dependencies]\ntokio = \"1\"\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	deps, err := DetectDependencies(root)
+	if err != nil {
+		t.Fatalf("DetectDependencies failed: %v", err)
+	}
+	if len(deps) != 1 || deps[0].Name != "tokio" || deps[0].Version != "1.54.1" {
+		t.Fatalf("expected only locked tokio 1.54.1 from workspace Cargo.lock, got %+v", deps)
+	}
+}

@@ -364,10 +364,13 @@ func scanSingleTarget(absPath string, root string, cfg *config.Config, format st
 	secretCount := 0
 	sourceCritHighCount := 0
 	for _, f := range allFindings {
+		sev := strings.ToUpper(strings.TrimSpace(f.Severity))
 		if strings.ToLower(f.Category) == "secret" {
-			secretCount++
+			if sev != "LOW" && sev != "INFO" {
+				secretCount++
+			}
 		} else if strings.ToLower(f.Category) != "dependency" {
-			if f.Severity == "CRITICAL" || f.Severity == "HIGH" {
+			if sev == "CRITICAL" || sev == "HIGH" {
 				sourceCritHighCount++
 			}
 		}

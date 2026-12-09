@@ -162,6 +162,18 @@ func TestNegativeCases_NotBlocking(t *testing.T) {
 			t.Errorf("expected 0 findings for negative case %q, got %+v", code, res)
 		}
 	}
+
+	swiftNegative := []string{
+		"let password = PasswordField()",
+		"password: pw.isEmpty ? nil : pw,",
+		"let token = work",
+	}
+	for _, code := range swiftNegative {
+		res := ScanCredentialAssignments("ArchiveCreate.swift", code, 1, false, &counter)
+		if len(res) != 0 {
+			t.Errorf("expected 0 findings for Swift negative case %q, got %+v", code, res)
+		}
+	}
 }
 
 func TestComparisonCredentialDetected(t *testing.T) {

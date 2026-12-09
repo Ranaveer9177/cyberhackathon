@@ -30,7 +30,13 @@ func IsSensitiveFilename(fileName, ext string) (bool, string) {
 	case ".htpasswd":
 		return true, "HTTP basic auth password file"
 	default:
-		codeExts := map[string]bool{".go": true, ".rs": true, ".js": true, ".ts": true, ".py": true, ".java": true, ".c": true, ".cpp": true, ".cs": true, ".rb": true, ".php": true}
+		codeExts := map[string]bool{
+			".go": true, ".rs": true, ".js": true, ".ts": true, ".jsx": true, ".tsx": true,
+			".py": true, ".pyw": true, ".java": true, ".c": true, ".cpp": true, ".cs": true,
+			".rb": true, ".php": true, ".swift": true, ".kt": true, ".kts": true,
+			".scala": true, ".dart": true, ".m": true, ".mm": true, ".zig": true,
+			".lua": true, ".r": true, ".pl": true, ".sh": true, ".ps1": true,
+		}
 		if strings.HasPrefix(fn, ".env") || extLower == ".env" || extLower == "env" {
 			return true, "Environment configuration file"
 		}
@@ -66,7 +72,13 @@ func ComputeSecretConfidence(filePath, line, key, val string, isSensitiveFile bo
 	valLower := strings.ToLower(valClean)
 	ext := strings.ToLower(filepath.Ext(filePath))
 
-	sourceExts := map[string]bool{".go": true, ".rs": true, ".js": true, ".ts": true, ".py": true, ".java": true, ".c": true, ".cpp": true, ".cs": true, ".rb": true, ".php": true}
+	sourceExts := map[string]bool{
+		".go": true, ".rs": true, ".js": true, ".ts": true, ".jsx": true, ".tsx": true,
+		".py": true, ".pyw": true, ".java": true, ".c": true, ".cpp": true, ".cs": true,
+		".rb": true, ".php": true, ".swift": true, ".kt": true, ".kts": true,
+		".scala": true, ".dart": true, ".m": true, ".mm": true, ".zig": true,
+		".lua": true, ".r": true, ".pl": true, ".sh": true, ".ps1": true,
+	}
 	isSource := sourceExts[ext]
 
 	// In source code files, hardcoded credentials are string literals ("..." or '...')

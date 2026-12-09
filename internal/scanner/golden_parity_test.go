@@ -91,6 +91,26 @@ func tlsCfg() *tls.Config {
     }
 }
 `,
+		"runner.rs": `const ALGOS: [&str; 2] = ["MD5", "SHA-1"];
+const XML: &str = "<WLANProfile xmlns=\"http://www.microsoft.com/networking/WLAN/profile/v1\"/>";
+struct H { md5: String, sha1: String }
+impl H {
+    fn exec(&mut self, a: &str) {}
+}
+fn run(h: &mut H) -> [&str; 2] {
+    h.exec("open");
+    [&h.md5, &h.sha1]
+}
+`,
+		"ArchiveCreate.swift": `let password = PasswordField()
+let token = work
+`,
+		"tools.py": `import os, subprocess
+def run_splash(work, a):
+    return subprocess.Popen(["node", os.path.join(work, "server.js"), str(a.port)], stdout=subprocess.PIPE)
+`,
+		"server.js": `const url = new URL(req.url, "http://x");
+`,
 	}
 
 	for name, body := range files {

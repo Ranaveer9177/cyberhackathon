@@ -56,11 +56,11 @@
   - Follows tainted variables through intermediate variable assignments into dangerous database and OS sinks.
 - **Rules (`VG-SAST-001` to `VG-SAST-009`)**:
   - `VG-SAST-001`: Potential SQL Injection (Python f-strings `f"SELECT ... {param}"`, dynamic formatting, concatenation).
-  - `VG-SAST-002`: Potential OS Command Injection (`subprocess`, `os.system`, `exec.Command`).
-  - `VG-SAST-003`: Dangerous Dynamic Code Evaluation (`eval()`, `Function()`, `exec()`).
+  - `VG-SAST-002`: Potential OS Command Injection (`subprocess`, `os.system`, `exec.Command`; untainted `shell=False` list calls surface as `LOW` advisory).
+  - `VG-SAST-003`: Dangerous Dynamic Code Evaluation (`eval()`, JS `Function()`, Python bare `exec()` — dynamic languages only; excludes defs and method `.exec()`).
   - `VG-SAST-004`: Potential TLS Misconfiguration (`InsecureSkipVerify: true`, `verify=False`, `rejectUnauthorized: false`; explicitly safe `InsecureSkipVerify: false` excluded).
-  - `VG-SAST-005`: Weak Cryptography (`MD5`, `SHA1`, `DES`, `RC4`, `Math.random()`).
-  - `VG-SAST-006`: Potential Insecure HTTP Connection (loopback and schema definitions excluded).
+  - `VG-SAST-005`: Weak Cryptography (`MD5`, `SHA1`, `DES`, `RC4`, `Math.random()` in crypto invocations; excludes imports, struct fields, and plain UI/OID string literals).
+  - `VG-SAST-006`: Potential Insecure HTTP Connection (loopback, schemas, XML `xmlns`, and dummy `new URL(..., "http://x")` bases excluded).
   - `VG-SAST-007`: Hardcoded Credentials in source code.
   - `VG-SAST-008`: Shell Execution with Untrusted Input (`subprocess.*(..., shell=True)`).
   - `VG-SAST-009`: Insecure Deserialization (call-site invocations of `pickle.loads()`, `yaml.unsafe_load()`, `marshal.loads()`, or `yaml.load()` without single/multi-line `SafeLoader`/`CSafeLoader`).
@@ -258,7 +258,9 @@
 - **Documentation Safety**: Excludes documentation extensions (`.md`, `.markdown`, `.rst`, `.txt`, `.adoc`, `.html`) from generic password and token assignment rules. Real high-entropy credentials (AWS, GitHub tokens, RSA private keys) remain active across all file types.
 - **PowerShell & Environment Filter**: Filters parameter declarations and variable prompts (`Read-Host`, `param(`, `[string]`, `[securestring]`, `os.environ`, `os.getenv`, `process.env`, `$env:`).
 - **Placeholder Passwords & AWS Examples**: Ignores common dummy/placeholder values (`"admin"`, `"password"`, `"changeme"`, `"your_password"`, `""`, `AKIAIOSFODNN7EXAMPLE`) and variable references (`="$...`, `="${...`, `="%"`, `:'$...`).
-- **Insecure HTTP Refinement**: Ignores `localhost`, `127.0.0.1`, `0.0.0.0`, `::1`, schemas (`w3.org`, `schemas.`, `json-schema.org`, `apache.org`, `example.com`), and dynamic template strings (`http://${...`, `http://{...`).
+- **Insecure HTTP Refinement**: Ignores `localhost`, `127.0.0.1`, `0.0.0.0`, `::1`, schemas (`w3.org`, `schemas.`, `json-schema.org`, `apache.org`, `example.com`), XML `xmlns` attributes (`purl.org`, `ogp.me`, `openxmlformats.org`), single-label dummy `new URL(..., "http://x")` parser bases, and dynamic template strings (`http://${...`, `http://{...`).
+- **Workspace Lockfile & Informational Advisory Precision**: Resolves ancestor Cargo/npm workspace lockfiles before parsing sub-crate manifests (`hasLockfile`) and maps `RUSTSEC` `unmaintained`/`notice` advisories without CVSS to `INFO`.
+- **Modern Secret Source Awareness**: Recognizes `.swift`, `.kt`, `.kts`, `.scala`, `.dart`, `.m`, `.mm`, `.zig`, `.lua`, `.r`, `.pl`, `.sh`, and `.ps1` as source code so unquoted UI/variable expressions do not flag as hardcoded credentials.
 - **SSRF Constructor & Allowlist Precision**: Restricts SSRF checks to actual HTTP request-sending sinks (`axios.get`, `requests.*`, `fetch`), excluding constructors (`axios.create`, `requests.Session`, `httpx.Client`) and `ALLOWED_HOSTS` membership checks (`if target in ALLOWED_HOSTS:`).
 - **Unified Inline Suppressions (`vibeguard-ignore`)**: Supports bare (`# vibeguard-ignore`, `// vibeguard-ignore`), previous-line, and targeted rule-ID (`VG-...`) suppressions cleanly across both Rust and Go engines.
 
